@@ -10,9 +10,10 @@ const JOB_KEEP_MS = 15 * 60 * 1000;
 // Content scripts never need credentials. Restricting storage to trusted
 // contexts keeps the PAT out of the page's reach even if GitHub were to run
 // hostile script.
-chrome.storage.local
-  .setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
-  .catch(() => {});
+const restrictStorage = chrome.storage.local.setAccessLevel?.({
+  accessLevel: "TRUSTED_CONTEXTS",
+});
+restrictStorage?.catch(() => {});
 
 chrome.runtime.onInstalled.addListener(createMenu);
 chrome.runtime.onStartup.addListener(createMenu);
