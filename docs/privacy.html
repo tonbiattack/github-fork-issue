@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GitHub Fork &amp; Issue プライバシーポリシー</title>
+    <title>GitHub Fork &amp; Issue プライバシーポリシー / Privacy Policy</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -33,51 +33,66 @@
       .muted {
         color: #777;
       }
+      .en {
+        border-top: 1px solid #8884;
+        margin-top: 3rem;
+        padding-top: 1rem;
+      }
     </style>
   </head>
   <body>
     <h1>GitHub Fork &amp; Issue プライバシーポリシー</h1>
-    <p class="muted">最終更新: 2026-12-01</p>
+    <p class="muted">最終更新: 2026-12-02</p>
 
     <p>
-      GitHub Fork &amp; Issue（以下「本拡張」）は、GitHub のリポジトリをフォークし、Issues
-      を有効化し、ユーザーが指定したローカルフォルダへ clone するための Chrome 拡張です。本ポリシーは、本拡張が扱う情報とその目的を説明します。
+      GitHub Fork &amp; Issue（以下「本拡張」）は、GitHub のリポジトリをフォークし、そのフォークの Issues を有効化し、ユーザーが指定したローカルフォルダへ clone するための Chrome 拡張です。本ポリシーは、本拡張が扱う情報、その目的、保存先、削除方法を説明します。
     </p>
 
-    <h2>収集・保存する情報</h2>
+    <h2>単一の目的</h2>
+    <p>
+      本拡張の目的は、GitHub のリポジトリをフォークし、フォークの Issues を有効化し、ユーザーが指定したフォルダへ clone することです。広告、解析、その他の機能はありません。
+    </p>
+
+    <h2>保存する情報</h2>
     <ul>
       <li>GitHub の Personal Access Token（ユーザーが入力した場合）</li>
       <li>clone 先の親フォルダ（ユーザーが入力した場合）</li>
       <li>実行中のジョブの状態（リポジトリ名、進捗、clone 先、エラー内容）</li>
     </ul>
     <p>
-      これらは端末内の <code>chrome.storage.local</code> にのみ保存されます。開発者のサーバーや第三者へ送信することはありません。
+      これらは端末内の <code>chrome.storage.local</code> にのみ保存されます。開発者のサーバーは存在せず、開発者がこれらの情報を受け取ることはありません。トークンは暗号化されずに保存されます（Chrome の拡張ストレージの仕様）。共有端末では使用後に削除してください。
     </p>
 
     <h2>外部への送信</h2>
     <ul>
       <li>
-        GitHub API（<code>https://api.github.com</code>）への送信: トークン、リポジトリ名、フォーク・Issues
-        有効化のリクエスト。GitHub のプライバシーポリシーが適用されます。
+        <strong>GitHub API</strong>（<code>https://api.github.com</code>）: トークン、リポジトリ名、フォーク作成・Issues 有効化・ユーザー確認のリクエスト。GitHub のプライバシーポリシーが適用されます。本拡張は GitHub, Inc. の公式ツールではありません。
       </li>
       <li>
-        ローカルのネイティブホストへの送信: clone するリポジトリ URL と保存先フォルダ。端末内の
-        <code>git clone</code> にだけ使います。
+        <strong>ローカルのネイティブホスト</strong>: clone するリポジトリ URL と保存先フォルダ。端末内の <code>git clone</code> にだけ使います。ホストは別途インストールするローカル実行ファイルで、開発者のサーバーではありません。
       </li>
     </ul>
-    <p>本拡張は、アクセス解析、広告、トラッキングを行いません。</p>
+    <p>上記以外の通信先はありません。アクセス解析、広告、トラッキング、第三者提供、データの販売は行いません。</p>
+
+    <h2>利用目的</h2>
+    <ul>
+      <li>GitHub アカウントの確認と、ユーザーが指示したフォーク・Issues 有効化の実行</li>
+      <li>保存先フォルダの記憶と、ジョブの進捗表示・再開</li>
+      <li>エラーの表示と、ユーザーによる再実行</li>
+    </ul>
     <p>
-      本拡張が扱うデータは、拡張の単一目的（フォーク、Issues の有効化、ローカル clone）のためだけに使用します。データを販売・第三者提供したり、広告や与信判断に使ったりすることはありません。開発者がトークンやリポジトリ情報を閲覧することもありません（ユーザーが不具合報告で自ら添付した場合を除く）。
+      本拡張が扱うデータは、上記の単一目的のためだけに使用します。データを販売・第三者提供したり、広告、与信判断、保険、その他の目的に使ったりすることはありません。
     </p>
 
     <h2>権限の用途</h2>
     <ul>
       <li><code>storage</code>: トークン、保存先、ジョブ状態の保存</li>
-      <li><code>activeTab</code>: ポップアップを開いたときのリポジトリ URL の取得</li>
+      <li><code>activeTab</code>: ポップアップを開いたときの現在タブ URL の取得</li>
       <li><code>contextMenus</code>: 右クリックメニュー</li>
       <li><code>notifications</code>: 右クリック実行の結果通知</li>
       <li><code>nativeMessaging</code>: ローカル clone の実行</li>
       <li><code>https://api.github.com/*</code>: GitHub API の呼び出し</li>
+      <li><code>https://github.com/*</code>（Content Script）: リポジトリページへのボタン表示と、現在のリポジトリ URL の取得</li>
     </ul>
 
     <h2>保持と削除</h2>
@@ -85,6 +100,7 @@
       <li>トークンと保存先は、拡張の「トークン設定」から削除できます。</li>
       <li>拡張を削除すると、<code>chrome.storage.local</code> のデータも削除されます。</li>
       <li>ジョブ状態は完了後 15 分で削除されます。</li>
+      <li>GitHub 側に作成されたフォークや有効化された Issues は、GitHub 上で別途削除してください。</li>
     </ul>
 
     <h2>セキュリティ</h2>
@@ -92,13 +108,58 @@
       <li>トークンは service worker だけが使用し、GitHub ページの Content Script からは読み取れません。</li>
       <li>Content Script からの処理依頼は、表示中のリポジトリと一致する場合だけ受け付けます。</li>
       <li>ネイティブホストは URL と保存先を検証し、シェルを介さず <code>git</code> を直接起動します。</li>
+      <li>リモートコードは使用していません。すべての JavaScript は拡張パッケージに同梱されています。</li>
     </ul>
 
     <h2>お問い合わせ</h2>
     <p>
       本ポリシーに関する質問は
       <a href="https://github.com/tonbiattack/github-fork-issue/issues">GitHub の Issue</a>
-      で受け付けます。
+      で受け付けます。脆弱性は
+      <a href="https://github.com/tonbiattack/github-fork-issue/security/advisories/new">Security Advisories</a>
+      から非公開で報告してください。
     </p>
+
+    <section class="en" lang="en">
+      <h1>Privacy Policy (English)</h1>
+      <p class="muted">Last updated: 2026-12-02</p>
+      <p>
+        GitHub Fork &amp; Issue is an unofficial Chrome extension that forks a GitHub repository, enables Issues on the fork, and clones the fork into a folder you choose.
+      </p>
+
+      <h2>Single purpose</h2>
+      <p>Fork a GitHub repository, enable Issues on the fork, and clone it locally. There are no ads, analytics, or other features.</p>
+
+      <h2>Data stored</h2>
+      <ul>
+        <li>Your GitHub Personal Access Token, if you enter one</li>
+        <li>Your chosen clone folder</li>
+        <li>Job state (repository name, progress, clone path, error message)</li>
+      </ul>
+      <p>
+        This data is stored only in <code>chrome.storage.local</code> on your device. There is no developer server. The token is stored unencrypted, as is standard for extension storage; delete it on shared machines.
+      </p>
+
+      <h2>Data sent</h2>
+      <ul>
+        <li><strong>GitHub API</strong> (<code>https://api.github.com</code>): token, repository name, and requests to verify the user, create a fork, and enable Issues. GitHub's privacy policy applies. This extension is not affiliated with GitHub, Inc.</li>
+        <li><strong>Local native host</strong>: repository URL and destination folder, used only to run <code>git clone</code> on your device. The host is a separately installed local executable, not a developer server.</li>
+      </ul>
+      <p>No other destinations. No analytics, advertising, tracking, sale, or third-party sharing.</p>
+
+      <h2>Retention and deletion</h2>
+      <ul>
+        <li>Delete the token or clone folder from the extension's settings.</li>
+        <li>Uninstalling the extension removes <code>chrome.storage.local</code>.</li>
+        <li>Job state is removed 15 minutes after completion.</li>
+        <li>Forks and enabled Issues remain on GitHub until you delete them there.</li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>
+        Questions: <a href="https://github.com/tonbiattack/github-fork-issue/issues">GitHub Issues</a>.
+        Vulnerabilities: <a href="https://github.com/tonbiattack/github-fork-issue/security/advisories/new">private advisory</a>.
+      </p>
+    </section>
   </body>
 </html>

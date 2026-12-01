@@ -14,6 +14,22 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+function Get-Sha256Hex([string]$Path) {
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try {
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+      $bytes = $sha.ComputeHash($stream)
+      return -join ($bytes | ForEach-Object { $_.ToString("x2") })
+    } finally {
+      $stream.Dispose()
+    }
+  } finally {
+    $sha.Dispose()
+  }
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $extensionDir = Join-Path $root "extension"
 $manifestPath = Join-Path $extensionDir "manifest.json"
@@ -87,7 +103,7 @@ try {
   }
 
   $item = Get-Item -LiteralPath $zipPath
-  $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
+  $hash = Get-Sha256Hex $zipPath
   Write-Host ("Created: {0} ({1:N0} bytes)" -f $item.FullName, $item.Length)
   Write-Host "SHA256: $hash"
 } finally {

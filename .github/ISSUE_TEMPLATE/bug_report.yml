@@ -1,0 +1,88 @@
+name: Bug report
+description: 不具合を報告する
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ご報告ありがとうございます。**トークン・URL の認証情報・個人パスは書かないでください。**
+        セキュリティ上の問題は [SECURITY.md](https://github.com/tonbiattack/github-fork-issue/blob/main/SECURITY.md) から非公開で報告してください。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 何が起きましたか
+      description: 期待した動作と、実際の動作を書いてください。
+      placeholder: |
+        期待: Fork & Clone を押すと clone まで完了する
+        実際: 「ネイティブホストが見つかりません」と表示される
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      placeholder: |
+        1. https://github.com/octocat/Spoon-Knife を開く
+        2. 右下の Fork & Clone を押す
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 拡張のバージョン
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome のバージョン
+      placeholder: "158.0.x"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+        - その他
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影響する機能
+      multiple: true
+      options:
+        - フォーク
+        - Issues の有効化
+        - clone（ネイティブホスト）
+        - ポップアップ
+        - ページ内ボタン
+        - トークン設定
+        - その他
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: エラーメッセージ・ログ
+      description: 拡張のポップアップ、`chrome://extensions` の「Service Worker」ログ、`installer` の出力など。トークンは伏せてください。
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 確認
+      options:
+        - label: 最新版で再現する
+          required: true
+        - label: 既存の Issue を検索した
+          required: true
+        - label: トークン・個人情報を含めていない
+          required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: セキュリティ報告
+    url: https://github.com/tonbiattack/github-fork-issue/security/advisories/new
+    about: 脆弱性は公開 Issue ではなく、こちらから非公開で報告してください。
+  - name: Chrome Web Store 公開メモ
+    url: https://github.com/tonbiattack/github-fork-issue/blob/main/docs/STORE.md
+    about: ストア公開の準備状況・審査用情報はこちら。

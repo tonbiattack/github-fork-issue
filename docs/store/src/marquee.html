@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>marquee</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 1400px; height: 560px; margin: 0; overflow: hidden; }
+      body {
+        font-family: "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
+        color: #e6edf3;
+        background:
+          radial-gradient(800px 500px at 80% 20%, #1f6feb44, transparent 65%),
+          radial-gradient(600px 400px at 10% 100%, #8957e533, transparent 60%),
+          #0d1117;
+        padding: 64px 76px;
+      }
+      .left { width: 720px; }
+      .eyebrow { color: #8b949e; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; }
+      h1 { margin: 14px 0 16px; font-size: 62px; line-height: 1.06; letter-spacing: -0.04em; }
+      h1 span { color: #58a6ff; }
+      p { width: 640px; margin: 0; color: #8b949e; font-size: 20px; line-height: 1.6; }
+      .chips { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+      .chip { font-size: 13px; color: #c9d1d9; background: #161b22; border: 1px solid #30363d; border-radius: 999px; padding: 8px 14px; }
+      .chip b { color: #7ee787; }
+      .right { position: absolute; right: 82px; top: 50px; width: 430px; }
+      .glow { position: absolute; inset: 30px -20px; background: #1f6feb33; filter: blur(50px); border-radius: 40px; }
+      .popup { position: relative; width: 380px; margin-left: 20px; border-radius: 14px; box-shadow: 0 30px 80px #000a; border: 1px solid #30363d; }
+      .badge { position: absolute; right: -18px; bottom: 28px; background: #238636; color: #fff; border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; box-shadow: 0 10px 24px #0007; }
+      .icon { width: 52px; height: 52px; border-radius: 12px; }
+      .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; color: #e6edf3; font-weight: 700; font-size: 19px; }
+    </style>
+  </head>
+  <body>
+    <div class="left">
+      <div class="brand"><img class="icon" src="../../../extension/icons/icon-128.png" alt="" /> GitHub Fork &amp; Issue</div>
+      <div class="eyebrow">Chrome extension</div>
+      <h1>Fork it.<br />Enable Issues.<br /><span>Clone it.</span></h1>
+      <p>GitHub のリポジトリページから、フォーク → Issues 有効化 → ローカル clone を 1 クリックで。</p>
+      <div class="chips"><span class="chip">全ブランチ</span><span class="chip"><b>保存先</b>を記憶</span><span class="chip">トークンは端末内</span></div>
+    </div>
+    <div class="right">
+      <div class="glow"></div>
+      <img class="popup" src="../../popup.png" alt="" />
+      <div class="badge">✓ 1 click</div>
+    </div>
+  </body>
+</html>

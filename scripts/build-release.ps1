@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 .SYNOPSIS
   Build the Windows native host release ZIP and checksums.
@@ -16,6 +16,22 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+function Get-Sha256Hex([string]$Path) {
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try {
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+      $bytes = $sha.ComputeHash($stream)
+      return -join ($bytes | ForEach-Object { $_.ToString("x2") })
+    } finally {
+      $stream.Dispose()
+    }
+  } finally {
+    $sha.Dispose()
+  }
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $manifestPath = Join-Path $root "extension\manifest.json"
 $manifest = [IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
@@ -66,13 +82,13 @@ try {
   $hashes = @()
   foreach ($file in @($zipPath, $exePath)) {
     if (Test-Path -LiteralPath $file) {
-      $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+      $hash = Get-Sha256Hex $file
       $hashes += ("{0}  {1}" -f $hash.ToLowerInvariant(), (Split-Path -Leaf $file))
     }
   }
   $storeZip = Join-Path $outDir ("github-fork-issue-{0}.zip" -f $version)
   if (Test-Path -LiteralPath $storeZip) {
-    $hash = (Get-FileHash -LiteralPath $storeZip -Algorithm SHA256).Hash
+    $hash = Get-Sha256Hex $storeZip
     $hashes += ("{0}  {1}" -f $hash.ToLowerInvariant(), (Split-Path -Leaf $storeZip))
   }
   $sumsPath = Join-Path $outDir "SHA256SUMS.txt"

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>small promo</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 440px; height: 280px; margin: 0; overflow: hidden; }
+      body {
+        font-family: "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
+        color: #e6edf3;
+        background:
+          radial-gradient(300px 200px at 90% 0%, #1f6feb55, transparent 70%),
+          radial-gradient(260px 220px at 0% 100%, #8957e533, transparent 60%),
+          #0d1117;
+        padding: 26px 28px;
+      }
+      .icon { width: 54px; height: 54px; border-radius: 13px; box-shadow: 0 10px 30px #0006; }
+      h1 { margin: 14px 0 4px; font-size: 28px; letter-spacing: -0.03em; line-height: 1.05; }
+      p { margin: 0; color: #8b949e; font-size: 13px; line-height: 1.5; }
+      .chips { display: flex; gap: 6px; margin-top: 16px; flex-wrap: wrap; }
+      .chip { font-size: 10px; color: #79c0ff; background: #1f6feb22; border: 1px solid #1f6feb55; border-radius: 999px; padding: 4px 8px; }
+      .accent { color: #58a6ff; }
+    </style>
+  </head>
+  <body>
+    <img class="icon" src="../../../extension/icons/icon-128.png" alt="" />
+    <h1>Fork &amp; Issue<br /><span class="accent">1 click</span></h1>
+    <p>全ブランチをフォーク → Issues 有効化 → ローカルへ clone。</p>
+    <div class="chips"><span class="chip">Chrome</span><span class="chip">Manifest V3</span><span class="chip">Native clone</span></div>
+  </body>
+</html>

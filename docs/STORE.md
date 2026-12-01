@@ -1,77 +1,80 @@
-# Chrome Web Store 公開メモ
+# Chrome Web Store 公開準備
+
+Chrome Web Store への申請に必要なものは、このリポジトリ内で完結するようにしてあります。実際の申請・公開はオーナーが行います。
 
 ## 提出物
 
-- `npm run build:store` で `dist/github-fork-issue-<version>.zip` を作る。
-- ZIP のルートに `manifest.json` があること（`extension/` フォルダごと入れない）。
-- `store/extension-key.pem` は **ZIP に入れない**。リポジトリにもコミットしない（`.gitignore` 済み）。
-- 拡張 ID は `manifest.json` の `key` で固定: `neflkgjegfcbdcjpaoomhlcganegkefm`。
-- ZIP には秘密情報、開発用ファイル、実行ファイル、リモートコードを含めない。`scripts/build-store.ps1` は `.pem` と `.map` を除外し、`extension/` の中身だけを入れる。
+| 用途 | ファイル | 備考 |
+| --- | --- | --- |
+| ストア用パッケージ | `dist/github-fork-issue-<version>.zip` | `npm run build:store` で生成。ZIP のルートに `manifest.json` |
+| ネイティブホスト | `dist/fork-issue-host-<version>-windows-amd64.zip` | `scripts/build-release.ps1` で生成。Go 不要の exe 入り |
+| チェックサム | `dist/SHA256SUMS.txt` | Releases に添付 |
+| スクリーンショット | `docs/store/screenshot-1..3-1280x800.png` | 1280x800 PNG |
+| プロモ画像 | `docs/store/small-promo-440x280.png` | 任意 |
+| Marquee | `docs/store/marquee-1400x560.png` | 任意 |
+| プライバシーポリシー | `docs/privacy.html` | Pages で公開 |
+| 掲載文案 | `docs/store/listing-ja.md` | 各入力欄に貼る |
+| データ利用回答 | `docs/store/privacy-practices.md` | 判断の根拠 |
+| 審査担当向け | `docs/store/reviewer-notes.md` | 英語。申請フォームの「審査用の手順」に貼る |
 
-## ストア掲載情報（下書き）
+ZIP のルートに `manifest.json` があること（`extension/` フォルダごと入れない）。`store/extension-key.pem` は ZIP にもリポジトリにも含めない（`.gitignore` 済み）。拡張 ID は `manifest.json` の `key` で固定: `neflkgjegfcbdcjpaoomhlcganegkefm`。
 
-- 名前: GitHub Fork & Issue
-- 短い説明: GitHub のリポジトリを全ブランチごとフォークし、Issues を有効化して、保存したフォルダへ clone します。
-- 詳細説明（下書き）:
+## 申請前の確認
 
-  > GitHub のリポジトリページに表示される「Fork & Clone」ボタンから、1 クリックで次の処理を行います。
-  >
-  > 1. リポジトリを自分のアカウントへフォーク（main だけでなく全ブランチ）
-  > 2. フォークの Issues を有効化
-  > 3. 保存した親フォルダへ `git clone`
-  >
-  > GitHub の Personal Access Token（classic、`public_repo` または `repo`）が必要です。トークンは端末内にのみ保存し、GitHub API 以外へ送信しません。
-  >
-  > clone には Windows と Git for Windows、別途 Native Messaging ホストのインストールが必要です。本拡張は GitHub 非公式のツールであり、GitHub, Inc. とは関係ありません。
-
-- カテゴリ: Developer Tools
-- 言語: 日本語
-- プライバシーポリシー URL: `https://tonbiattack.github.io/github-fork-issue/privacy.html`
-- スクリーンショット: `docs/screenshot-1280x800.png`（1280x800）
-
-## 権限の説明文（審査用）
-
-- `storage`: トークン、保存先フォルダ、ジョブ状態を端末内に保存するため。
-- `activeTab`: ポップアップを開いたとき、表示中の GitHub リポジトリを特定するため。
-- `contextMenus`: リポジトリリンクの右クリックから実行するため。
-- `notifications`: 右クリック実行の結果を通知するため。
-- `nativeMessaging`: ローカルのネイティブホスト経由で `git clone` するため。
-- `https://api.github.com/*`: フォーク作成、Issues 有効化、ユーザー確認のため。
-
-## 審査担当向けセットアップ・テスト手順
-
-1. Windows 10/11 に Chrome と Git for Windows を用意する。
-2. `fork-issue-host-<version>-windows-amd64.zip` を展開し、`installer\setup.ps1` を実行する（管理者権限不要）。
-3. `chrome://extensions` でデベロッパーモードを有効にし、ZIP を展開した `extension` フォルダを「パッケージ化されていない拡張機能」として読み込む。拡張 ID が `neflkgjegfcbdcjpaoomhlcganegkefm` になることを確認する。
-4. 拡張の「トークン設定」で、`public_repo` スコープの classic PAT を保存する。clone 先（例: `C:\Temp\fork-issue-test`）を保存する。
-5. `https://github.com/octocat/Spoon-Knife` を開き、右下の「Fork & Clone」を押す。フォーク、Issues 有効化、`C:\Temp\fork-issue-test\Spoon-Knife` への clone を確認する。
-6. 同じリポジトリでもう一度押し、二重フォーク・二重 clone にならないことを確認する。
-7. `installer\setup.ps1 -Uninstall` を実行し、レジストリ `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.tonbiattack.fork_issue` とインストール先が消えることを確認する。
-
-## 審査時の注意
-
-- Native Messaging はストア版だけでは完結しない。README とストア説明に、別途インストーラーが必要であることを明記する。
-- トークンはユーザーが入力する。拡張がトークンを自動取得したり、外部サーバーへ送ったりしないことを説明する。
-- `activeTab` と Content Script の `matches` の関係を説明する（GitHub.com 上でのみ動作）。
-- Private リポジトリを扱う場合、`repo` スコープが必要であることを説明する。
-- リモートコードは無い。すべての JavaScript は ZIP に同梱され、`eval` や外部スクリプトの読み込みを行わない。
-- ネイティブホストはコード署名していない。SHA-256 チェックサムを Releases に添付する（署名は将来の検討事項）。
-
-## リリース前チェック
-
-- [ ] `node --test test/*.test.js` が通る
-- [ ] `native-host` で `go test ./...` / `go vet ./...` が通る
-- [ ] `node scripts/e2e.mjs` が通る（実 Chrome + 実ネイティブホスト）
-- [ ] `manifest.json` の version を上げた
-- [ ] `RELEASE_NOTES.md` を更新した
-- [ ] `docs/popup.png` を最新 UI で撮り直した
+- [ ] Chrome Web Store の開発者アカウントを登録済み（初回 $5、2 段階認証）
+- [ ] 連絡先メールアドレスを確認済み
+- [ ] `manifest.json` と `package.json` の `version` を更新した
+- [ ] `RELEASE_NOTES.md` / `CHANGELOG.md` を更新した
+- [ ] `npm test` が通る
+- [ ] `cd native-host; go test ./...; go vet ./...` が通る
+- [ ] E2E（`node scripts/e2e.mjs`）が通る
+- [ ] `npm run build:store` で ZIP を生成し、中身を監査した（`.pem`、`store/`、`test/`、`node_modules`、exe が無い）
+- [ ] プライバシーポリシー URL が HTTP 200 で開く
+- [ ] `docs/store/*.png` が 1280x800 / 440x280 / 1400x560 である
+- [ ] ストア掲載文の短い説明が 132 文字以内
+- [ ] 権限の justification が実装と一致している
+- [ ] リモートコードが無いことを確認した
 - [ ] `store/extension-key.pem` をバックアップした（失うと ID を維持できない）
-- [ ] `dist/github-fork-issue-<version>.zip` の内容を監査した
-- [ ] `fork-issue-host-<version>-windows-amd64.zip` と `SHA256SUMS.txt` を Releases に添付した
+- [ ] GitHub Releases にホスト ZIP と `SHA256SUMS.txt` を添付した
+
+## 申請手順
+
+1. [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) を開く
+2. **New item** → `dist/github-fork-issue-<version>.zip` をアップロード
+3. **Store listing** に `docs/store/listing-ja.md` の内容を入力
+   - 名前、短い説明、詳細説明、カテゴリ（Developer Tools）、言語（日本語）
+   - ホームページ、サポート URL、プライバシーポリシー URL
+   - スクリーンショット 3 枚、Small promo tile
+4. **Privacy practices** に `docs/store/privacy-practices.md` の回答を入力
+   - Single purpose
+   - 権限の justification（`storage`、`activeTab`、`contextMenus`、`notifications`、`nativeMessaging`、`api.github.com`、`github.com`）
+   - データ利用（認証情報: はい）
+   - リモートコード: なし
+5. **Distribution** を Public、無料、全地域に設定
+6. **Test instructions** に `docs/store/reviewer-notes.md` の「Setup」「Test the main flow」を貼る
+7. 審査に提出
+
+## 審査で聞かれやすい点
+
+- **Native Messaging がストア外のインストーラーに依存する**: ストア説明と審査手順に明記済み。clone を使わない場合はホスト不要。
+- **Windows 専用の clone**: フォークと Issues は Chrome デスクトップなら OS を問わない。clone は Windows + Git for Windows + ホストが必要。
+- **`github.com` の Content Script**: リポジトリページにボタンを出すためだけに使用。DOM 本文は読まない。
+- **`activeTab` と Content Script の関係**: `activeTab` はポップアップ時の現在タブ URL 取得、Content Script は GitHub 上のボタン表示に使う。
+- **トークンの保存**: `chrome.storage.local` に平文。`TRUSTED_CONTEXTS` に制限し、Content Script から読めない。開発者サーバーへ送らない。
+- **リモートコード**: なし。`eval` / 外部スクリプト / リモート設定なし。
+- **ネイティブホストの署名**: 未署名。SHA-256 を Releases に添付。SmartScreen の警告が出る可能性を説明する。
+
+## 公開後
+
+- [ ] ストアの URL を README のバッジ・冒頭に追加
+- [ ] `manifest.json` の `homepage_url` をストア URL に更新（任意）
+- [ ] ストアのレビュー・クラッシュ報告を確認
+- [ ] 更新時は `version` を上げ、同じ手順で申請
+- [ ] ストア版の ID と Native Host の `allowed_origins` が一致していることを確認
 
 ## 未解決・オーナー判断
 
-- Chrome Web Store への実際の申請はオーナーが行う。本リポジトリには申請後の審査結果を記録する。
+- Chrome Web Store への実際の申請はオーナーが行う。
 - ネイティブホストのコード署名（Authenticode）は未実施。SmartScreen の警告が出る可能性がある。
 - Chrome Web Store 版の Native Messaging は、ストア外のインストーラーに依存する。ストアポリシー上の説明は上記のとおり。
 - GitHub Enterprise / GitHub.com 以外のホストには対応しない。

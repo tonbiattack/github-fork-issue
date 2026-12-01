@@ -1,0 +1,50 @@
+name: Feature request
+description: 機能や改善を提案する
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提案ありがとうございます。まず既存の Issue を検索してください。
+        本拡張は「フォーク・Issues 有効化・ローカル clone」に集中する方針です。範囲外の提案は、その旨を説明したうえでお願いします。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 解決したい課題
+      description: どのような場面で困っていますか。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案する解決策
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 検討した代替案
+  - type: dropdown
+    id: area
+    attributes:
+      label: 対象
+      options:
+        - フォーク
+        - Issues の有効化
+        - clone
+        - UI / UX
+        - セキュリティ
+        - ドキュメント
+        - その他
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 確認
+      options:
+        - label: 既存の Issue を検索した
+          required: true
+        - label: 個人情報・秘密情報を含めていない
+          required: true

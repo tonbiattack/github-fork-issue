@@ -1,13 +1,15 @@
 {
   "name": "github-fork-issue",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "GitHub のリポジトリを全ブランチごとフォークし、Issues を有効化し、保存したフォルダへ clone する Chrome 拡張",
   "type": "module",
   "license": "MIT",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "build:store": "powershell -NoProfile -File scripts/build-store.ps1"
+    "build:store": "powershell -NoProfile -File scripts/build-store.ps1",
+    "build:release": "powershell -NoProfile -File scripts/build-release.ps1",
+    "build:assets": "powershell -NoProfile -File scripts/build-store-assets.ps1"
   },
   "engines": {
     "node": ">=20"

@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PORT = process.env.CDP_PORT || "9333";
+const PORT = process.env.CDP_PORT || "9344";
 const BASE = `http://127.0.0.1:${PORT}`;
 const EXTENSION_PATH =
   process.env.EXTENSION_PATH ||
