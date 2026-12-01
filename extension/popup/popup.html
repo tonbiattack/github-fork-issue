@@ -21,13 +21,21 @@
         </section>
 
         <section>
+          <label class="check" for="create-issue">
+            <input id="create-issue" type="checkbox" />
+            フォーク後に Issue も作成する
+          </label>
+          <p class="hint">未チェックの場合は Issues を有効化して Issues ページを開きます。</p>
+        </section>
+
+        <section id="issue-fields" hidden>
           <label for="title">Issue タイトル</label>
-          <input id="title" name="title" autocomplete="off" required />
+          <input id="title" name="title" autocomplete="off" />
           <label for="body">本文</label>
           <textarea id="body" name="body" rows="7"></textarea>
         </section>
 
-        <button id="run" class="primary" type="submit">フォークして Issue を作成</button>
+        <button id="run" class="primary" type="submit">フォークして Issues を有効化</button>
       </form>
 
       <p id="status" class="status" role="status"></p>

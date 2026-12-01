@@ -130,19 +130,20 @@ async function main() {
   );
   const buttonText = await waitFor(
     () => evaluate(page, `document.getElementById("github-fork-issue-fab")?.textContent`),
-    { label: "Fork & Issue button" },
+    { label: "Fork & Issues button" },
   );
-  assert.equal(buttonText, "Fork & Issue");
+  assert.equal(buttonText, "Fork & Issues");
 
-  // 2. Popup renders, pre-fills the repository and defaults.
+  // 2. Popup renders, pre-fills the repository, and hides the optional Issue form.
   const popupUrl = `chrome-extension://${extensionId}/popup/popup.html?repo=octocat/Spoon-Knife`;
   await page.send("Page.navigate", { url: popupUrl });
   await waitFor(() => evaluate(page, "document.getElementById('repo')?.value"), {
     label: "popup",
   });
   assert.equal(await evaluate(page, "document.getElementById('repo').value"), "octocat/Spoon-Knife");
+  assert.equal(await evaluate(page, "document.getElementById('create-issue').checked"), false);
+  assert.equal(await evaluate(page, "document.getElementById('issue-fields').hidden"), true);
   assert.match(await evaluate(page, "document.getElementById('title').value"), /Spoon-Knife/);
-  assert.match(await evaluate(page, "document.getElementById('body').value"), /octocat\/Spoon-Knife/);
 
   // 3. Wake the service worker and store a fake token.
   let workerTarget;
@@ -183,9 +184,10 @@ async function main() {
   });
   assert.equal(await evaluate(page, "document.getElementById('token').value"), "fake-token");
 
-  // 4. Mock the GitHub API and run the whole fork -> issue flow.
+  // 4. Mock the GitHub API: fork -> enable Issues, with no Issue by default.
   const calls = [];
   let forkChecks = 0;
+  let hasIssues = false;
   await page.send("Fetch.enable", {
     patterns: [{ urlPattern: "https://api.github.com/*", requestStage: "Request" }],
   });
@@ -214,13 +216,19 @@ async function main() {
               name: "Spoon-Knife",
               owner: { login: "me" },
               fork: true,
-              has_issues: false,
+              has_issues: hasIssues,
+              html_url: "https://github.com/me/Spoon-Knife",
               parent: { full_name: "octocat/Spoon-Knife" },
             });
     } else if (method === "POST" && path === "/repos/octocat/Spoon-Knife/forks") {
       response = jsonResponse(202, { full_name: "me/Spoon-Knife" });
     } else if (method === "PATCH" && path === "/repos/me/Spoon-Knife") {
-      response = jsonResponse(200, { full_name: "me/Spoon-Knife", has_issues: true });
+      hasIssues = true;
+      response = jsonResponse(200, {
+        full_name: "me/Spoon-Knife",
+        has_issues: true,
+        html_url: "https://github.com/me/Spoon-Knife",
+      });
     } else if (method === "POST" && path === "/repos/me/Spoon-Knife/issues") {
       response = jsonResponse(201, {
         number: 1,
@@ -238,15 +246,40 @@ async function main() {
   await evaluate(
     page,
     `(() => {
-      window.__created = null;
+      window.__created = [];
       window.close = () => { window.__closed = true; };
       try {
-        chrome.tabs.create = async (options) => { window.__created = options.url; return {}; };
+        chrome.tabs.create = async (options) => { window.__created.push(options.url); return {}; };
       } catch (error) {
         window.__tabOverrideError = String(error);
       }
     })()`,
   );
+
+  // First run: default is "fork and enable Issues" only.
+  await evaluate(page, `document.getElementById("run").click()`);
+  await waitFor(
+    () =>
+      evaluate(
+        page,
+        `document.getElementById("status").textContent.includes("Issues を有効化しました") ||
+         document.getElementById("status").className.includes("error")`,
+      ),
+    { label: "enabling issues", timeout: 20000 },
+  );
+  const statusText = await evaluate(page, `document.getElementById("status").textContent`);
+  assert.match(statusText, /Issues を有効化しました/);
+  assert.ok(calls.includes("POST /repos/octocat/Spoon-Knife/forks"), calls.join(", "));
+  assert.ok(calls.includes("PATCH /repos/me/Spoon-Knife"), calls.join(", "));
+  assert.ok(!calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
+  assert.deepEqual(await evaluate(page, "window.__created"), [
+    "https://github.com/me/Spoon-Knife/issues",
+  ]);
+
+  // Second run: opting in creates the Issue and opens it.
+  await evaluate(page, `document.getElementById("create-issue").click()`);
+  assert.equal(await evaluate(page, "document.getElementById('issue-fields').hidden"), false);
+  assert.match(await evaluate(page, "document.getElementById('title').value"), /Spoon-Knife/);
   await evaluate(page, `document.getElementById("run").click()`);
   await waitFor(
     () =>
@@ -257,13 +290,15 @@ async function main() {
       ),
     { label: "issue creation", timeout: 20000 },
   );
-  const statusText = await evaluate(page, `document.getElementById("status").textContent`);
-  assert.match(statusText, /Issue を作成しました/);
-  assert.ok(calls.includes("POST /repos/octocat/Spoon-Knife/forks"), calls.join(", "));
-  assert.ok(calls.includes("PATCH /repos/me/Spoon-Knife"), calls.join(", "));
+  assert.match(
+    await evaluate(page, `document.getElementById("status").textContent`),
+    /Issue を作成しました/,
+  );
   assert.ok(calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
-  const created = await evaluate(page, "window.__created");
-  assert.equal(created, "https://github.com/me/Spoon-Knife/issues/1");
+  assert.equal(
+    (await evaluate(page, "window.__created")).at(-1),
+    "https://github.com/me/Spoon-Knife/issues/1",
+  );
 
   console.log("E2E OK");
   console.log(calls.join("\n"));

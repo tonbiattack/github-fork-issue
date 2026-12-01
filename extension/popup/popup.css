@@ -110,6 +110,23 @@ button:disabled {
   cursor: default;
 }
 
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  cursor: pointer;
+}
+
+label.check input {
+  width: auto;
+  margin: 0;
+}
+
+#issue-fields[hidden] {
+  display: none;
+}
+
 .row {
   display: flex;
   gap: 6px;

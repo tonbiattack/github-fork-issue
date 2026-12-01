@@ -1,10 +1,5 @@
-import {
-  createClient,
-  describeError,
-  forkAndCreateIssue,
-} from "./lib/github-api.js";
+import { createClient, describeError, forkAndPrepare } from "./lib/github-api.js";
 import { parseRepoFromUrl, parseRepoInput } from "./lib/repo.js";
-import { defaultIssueBody, defaultIssueTitle } from "./lib/defaults.js";
 
 const MENU_ID = "github-fork-issue";
 const inFlight = new Set();
@@ -20,7 +15,7 @@ function createMenu() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: "Fork して Issue を作成",
+      title: "Fork して Issues を有効化",
       contexts: ["link"],
       targetUrlPatterns: ["https://github.com/*"],
     });
@@ -41,8 +36,11 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
       return;
     }
     const result = await run(repo, token);
-    chrome.tabs.create({ url: result.issue.html_url });
-    notify("Issue を作成しました", `${result.issue.html_url}`);
+    chrome.tabs.create({ url: result.url });
+    notify(
+      result.kind === "issue" ? "Issue を作成しました" : "Issues を有効化しました",
+      result.url,
+    );
   } catch (error) {
     notify("Fork & Issue に失敗しました", describeError(error));
   }
@@ -54,7 +52,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ ok: true });
     return false;
   }
-  if (message?.type !== "forkIssue") return false;
+  if (message?.type !== "forkRepo") return false;
 
   handleMessage(message, sender)
     .then((result) => sendResponse({ ok: true, ...result }))
@@ -94,16 +92,23 @@ async function run(repo, token, message = {}, sender = {}) {
 
   try {
     const client = createClient({ token });
-    const result = await forkAndCreateIssue({
+    const issue = String(message.title || "").trim()
+      ? { title: message.title, body: message.body || "" }
+      : null;
+    const result = await forkAndPrepare({
       client,
       repo,
-      title: message.title || defaultIssueTitle(repo),
-      body: message.body ?? defaultIssueBody(repo),
+      issue,
       onProgress: progress,
     });
     return {
+      url: result.url,
+      kind: result.kind,
+      enabledIssues: result.enabledIssues,
       fork: { full_name: result.fork.full_name, html_url: result.fork.html_url },
-      issue: { number: result.issue.number, html_url: result.issue.html_url },
+      issue: result.issue
+        ? { number: result.issue.number, html_url: result.issue.html_url }
+        : null,
     };
   } finally {
     inFlight.delete(key);

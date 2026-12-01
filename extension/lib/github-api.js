@@ -125,31 +125,30 @@ async function waitForRepo(client, fullName, { sleep, pollIntervalMs, maxPolls }
 
 /**
  * Fork `repo` into the authenticated account (or reuse an existing fork) and
- * create an Issue on the fork. Enables Issues when they are disabled.
+ * make sure Issues are enabled on the fork. When `issue` has a title, an Issue
+ * is created as well; otherwise the caller gets a URL to the fork's Issues page.
  *
  * @param {{
  *   client: ReturnType<typeof createClient>,
  *   repo: { owner: string, name: string },
- *   title: string,
- *   body?: string,
+ *   issue?: { title: string, body?: string } | null,
  *   onProgress?: (message: string) => void,
  *   sleep?: (ms: number) => Promise<void>,
  *   pollIntervalMs?: number,
  *   maxPolls?: number,
  * }} options
  */
-export async function forkAndCreateIssue({
+export async function forkAndPrepare({
   client,
   repo,
-  title,
-  body = "",
+  issue = null,
   onProgress = () => {},
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   pollIntervalMs = 1500,
   maxPolls = 20,
 }) {
   if (!repo || !repo.owner || !repo.name) throw new Error("リポジトリが指定されていません。");
-  if (!String(title || "").trim()) throw new Error("Issue のタイトルを入力してください。");
+  const wantedTitle = String(issue?.title || "").trim();
 
   const viewer = await client.getViewer();
   onProgress("リポジトリを確認しています…");
@@ -203,28 +202,54 @@ export async function forkAndCreateIssue({
     upstream = fork.parent || fork.source || source.parent || source.source || source;
   }
 
+  let enabledIssues = false;
   if (!fork.has_issues) {
     onProgress("フォークの Issues を有効化しています…");
     fork = await client.updateRepo(fork.full_name, { has_issues: true });
+    enabledIssues = true;
+  }
+
+  if (!wantedTitle) {
+    onProgress("Issues を開きます。");
+    return {
+      viewer,
+      upstream,
+      fork,
+      issue: null,
+      kind: "issues",
+      url: `${fork.html_url || `https://github.com/${fork.full_name}`}/issues`,
+      enabledIssues,
+    };
   }
 
   onProgress("Issue を作成しています…");
-  const issueTitle = title.trim().slice(0, 256);
-  let issue;
+  const issueTitle = wantedTitle.slice(0, 256);
+  let created;
   try {
-    issue = await client.createIssue(fork.full_name, { title: issueTitle, body });
+    created = await client.createIssue(fork.full_name, { title: issueTitle, body: issue.body || "" });
   } catch (error) {
     if (error instanceof GitHubError && error.status === 410) {
       // Issues were disabled between the check and the request.
       await client.updateRepo(fork.full_name, { has_issues: true });
-      issue = await client.createIssue(fork.full_name, { title: issueTitle, body });
+      created = await client.createIssue(fork.full_name, {
+        title: issueTitle,
+        body: issue.body || "",
+      });
     } else {
       throw error;
     }
   }
 
   onProgress("完了しました。");
-  return { viewer, upstream, fork, issue };
+  return {
+    viewer,
+    upstream,
+    fork,
+    issue: created,
+    kind: "issue",
+    url: created.html_url,
+    enabledIssues,
+  };
 }
 
 function sameRepo(a, b) {

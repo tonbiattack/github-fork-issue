@@ -1,14 +1,12 @@
-import {
-  createClient,
-  describeError,
-  forkAndCreateIssue,
-} from "../lib/github-api.js";
+import { createClient, describeError, forkAndPrepare } from "../lib/github-api.js";
 import { parseRepoFromUrl, parseRepoInput } from "../lib/repo.js";
 import { defaultIssueBody, defaultIssueTitle } from "../lib/defaults.js";
 
 const repoInput = document.getElementById("repo");
 const titleInput = document.getElementById("title");
 const bodyInput = document.getElementById("body");
+const createIssueInput = document.getElementById("create-issue");
+const issueFields = document.getElementById("issue-fields");
 const tokenInput = document.getElementById("token");
 const tokenStatus = document.getElementById("token-status");
 const status = document.getElementById("status");
@@ -26,6 +24,7 @@ form.addEventListener("submit", (event) => {
 });
 
 document.getElementById("save-token").addEventListener("click", saveToken);
+createIssueInput.addEventListener("change", syncMode);
 
 repoInput.addEventListener("input", () => {
   const repo = parseRepoInput(repoInput.value);
@@ -34,6 +33,16 @@ repoInput.addEventListener("input", () => {
 });
 
 init();
+syncMode();
+
+function syncMode() {
+  const createIssue = createIssueInput.checked;
+  issueFields.hidden = !createIssue;
+  titleInput.required = createIssue;
+  runButton.textContent = createIssue
+    ? "フォークして Issue を作成"
+    : "フォークして Issues を有効化";
+}
 
 async function init() {
   const { token } = await chrome.storage.local.get("token");
@@ -99,7 +108,7 @@ async function submit() {
     return;
   }
   const title = titleInput.value.trim();
-  if (!title) {
+  if (createIssueInput.checked && !title) {
     setStatus("Issue のタイトルを入力してください。", "error");
     titleInput.focus();
     return;
@@ -108,15 +117,19 @@ async function submit() {
   runButton.disabled = true;
   setStatus("開始しています…");
   try {
-    const result = await forkAndCreateIssue({
+    const result = await forkAndPrepare({
       client: createClient({ token }),
       repo,
-      title,
-      body: bodyInput.value,
+      issue: createIssueInput.checked ? { title, body: bodyInput.value } : null,
       onProgress: (message) => setStatus(message),
     });
-    setStatus(`Issue を作成しました: ${result.issue.html_url}`, "ok");
-    await chrome.tabs.create({ url: result.issue.html_url });
+    setStatus(
+      result.kind === "issue"
+        ? `Issue を作成しました: ${result.url}`
+        : `Issues を有効化しました: ${result.url}`,
+      "ok",
+    );
+    await chrome.tabs.create({ url: result.url });
     window.close();
   } catch (error) {
     setStatus(describeError(error), "error");

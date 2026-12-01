@@ -59,8 +59,8 @@
     const button = document.createElement("button");
     button.id = BUTTON_ID;
     button.type = "button";
-    button.textContent = "Fork & Issue";
-    button.title = `${repo.fullName} をフォークして Issue を作成`;
+    button.textContent = "Fork & Issues";
+    button.title = `${repo.fullName} をフォークして Issues を有効化`;
     button.dataset.repo = repo.fullName;
     button.addEventListener("click", () => run(repo, button));
     document.body.appendChild(button);
@@ -73,21 +73,21 @@
     button.textContent = "処理中…";
     try {
       const response = await chrome.runtime.sendMessage({
-        type: "forkIssue",
+        type: "forkRepo",
         repo: { fullName: repo.fullName },
       });
       if (response?.ok) {
-        button.textContent = "作成しました";
+        button.textContent = "Issues を有効化しました";
         setTimeout(() => {
-          button.textContent = "Fork & Issue";
+          button.textContent = "Fork & Issues";
         }, 2500);
       } else {
         toast(response?.error || "失敗しました", true);
-        button.textContent = "Fork & Issue";
+        button.textContent = "Fork & Issues";
       }
     } catch (error) {
       toast(error?.message || String(error), true);
-      button.textContent = "Fork & Issue";
+      button.textContent = "Fork & Issues";
     } finally {
       busy = false;
       button.disabled = false;

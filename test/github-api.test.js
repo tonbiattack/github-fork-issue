@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   createClient,
   describeError,
-  forkAndCreateIssue,
+  forkAndPrepare,
   GitHubError,
 } from "../extension/lib/github-api.js";
 
@@ -41,7 +41,7 @@ const streamRepo = {
   html_url: "https://github.com/up/stream",
 };
 
-test("forks a repository, enables Issues and creates an issue", async () => {
+test("forks a repository and enables Issues without creating an issue", async () => {
   const fake = makeFetch({
     "GET /user": { body: { login: "me" } },
     "GET /repos/up/stream": { body: streamRepo },
@@ -60,32 +60,66 @@ test("forks a repository, enables Issues and creates an issue", async () => {
             },
           },
     "POST /repos/up/stream/forks": { status: 202, body: { full_name: "me/stream" } },
-    "PATCH /repos/me/stream": { body: { full_name: "me/stream", has_issues: true } },
+    "PATCH /repos/me/stream": {
+      body: { full_name: "me/stream", has_issues: true, html_url: "https://github.com/me/stream" },
+    },
+  });
+
+  const sleeps = [];
+  const progress = [];
+  const result = await forkAndPrepare({
+    client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
+    repo: { owner: "up", name: "stream" },
+    onProgress: (message) => progress.push(message),
+    sleep: async (ms) => sleeps.push(ms),
+  });
+
+  assert.equal(result.fork.full_name, "me/stream");
+  assert.equal(result.issue, null);
+  assert.equal(result.kind, "issues");
+  assert.equal(result.url, "https://github.com/me/stream/issues");
+  assert.equal(result.enabledIssues, true);
+  assert.equal(result.upstream.full_name, "up/stream");
+  assert.equal(sleeps.length, 1);
+  assert.equal(fake.counts["POST /repos/up/stream/forks"], 1);
+  assert.equal(fake.counts["PATCH /repos/me/stream"], 1);
+  assert.equal(fake.counts["POST /repos/me/stream/issues"], undefined);
+  assert.ok(progress.some((message) => message.includes("フォークしています")));
+});
+
+test("creates an issue when one is requested", async () => {
+  const fake = makeFetch({
+    "GET /user": { body: { login: "me" } },
+    "GET /repos/up/stream": { body: streamRepo },
+    "GET /repos/me/stream": {
+      body: {
+        full_name: "me/stream",
+        fork: true,
+        has_issues: false,
+        html_url: "https://github.com/me/stream",
+        parent: { full_name: "up/stream" },
+      },
+    },
+    "PATCH /repos/me/stream": {
+      body: { full_name: "me/stream", has_issues: true, html_url: "https://github.com/me/stream" },
+    },
     "POST /repos/me/stream/issues": {
       status: 201,
       body: { number: 7, html_url: "https://github.com/me/stream/issues/7" },
     },
   });
 
-  const sleeps = [];
-  const progress = [];
-  const result = await forkAndCreateIssue({
+  const result = await forkAndPrepare({
     client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
     repo: { owner: "up", name: "stream" },
-    title: "fork memo",
-    body: "hello",
-    onProgress: (message) => progress.push(message),
-    sleep: async (ms) => sleeps.push(ms),
+    issue: { title: "fork memo", body: "hello" },
   });
 
-  assert.equal(result.fork.full_name, "me/stream");
+  assert.equal(result.kind, "issue");
   assert.equal(result.issue.number, 7);
-  assert.equal(result.upstream.full_name, "up/stream");
-  assert.equal(sleeps.length, 1);
-  assert.equal(fake.counts["POST /repos/up/stream/forks"], 1);
+  assert.equal(result.url, "https://github.com/me/stream/issues/7");
   assert.equal(fake.counts["PATCH /repos/me/stream"], 1);
   assert.deepEqual(fake.calls.at(-1).body, { title: "fork memo", body: "hello" });
-  assert.ok(progress.some((message) => message.includes("フォークしています")));
 });
 
 test("reuses an existing fork without creating another one", async () => {
@@ -97,24 +131,22 @@ test("reuses an existing fork without creating another one", async () => {
         full_name: "me/stream",
         fork: true,
         has_issues: true,
+        html_url: "https://github.com/me/stream",
         parent: { full_name: "up/stream" },
       },
     },
-    "POST /repos/me/stream/issues": {
-      status: 201,
-      body: { number: 3, html_url: "https://github.com/me/stream/issues/3" },
-    },
   });
 
-  const result = await forkAndCreateIssue({
+  const result = await forkAndPrepare({
     client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
     repo: { owner: "up", name: "stream" },
-    title: "memo",
   });
 
-  assert.equal(result.fork.full_name, "me/stream");
+  assert.equal(result.kind, "issues");
+  assert.equal(result.enabledIssues, false);
   assert.equal(fake.counts["POST /repos/up/stream/forks"], undefined);
   assert.equal(fake.counts["PATCH /repos/me/stream"], undefined);
+  assert.equal(fake.counts["POST /repos/me/stream/issues"], undefined);
 });
 
 test("running on your own fork skips forking", async () => {
@@ -126,22 +158,19 @@ test("running on your own fork skips forking", async () => {
         fork: true,
         has_issues: true,
         owner: { login: "me" },
+        html_url: "https://github.com/me/stream",
         parent: { full_name: "up/stream" },
       },
     },
-    "POST /repos/me/stream/issues": {
-      status: 201,
-      body: { number: 1, html_url: "https://github.com/me/stream/issues/1" },
-    },
   });
 
-  const result = await forkAndCreateIssue({
+  const result = await forkAndPrepare({
     client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
     repo: { owner: "me", name: "stream" },
-    title: "memo",
   });
 
   assert.equal(result.upstream.full_name, "up/stream");
+  assert.equal(result.url, "https://github.com/me/stream/issues");
   assert.equal(fake.counts["POST /repos/up/stream/forks"], undefined);
 });
 
@@ -149,15 +178,20 @@ test("rejects your own non-fork repository", async () => {
   const fake = makeFetch({
     "GET /user": { body: { login: "me" } },
     "GET /repos/me/mine": {
-      body: { full_name: "me/mine", fork: false, owner: { login: "me" }, has_issues: true },
+      body: {
+        full_name: "me/mine",
+        fork: false,
+        owner: { login: "me" },
+        has_issues: true,
+        html_url: "https://github.com/me/mine",
+      },
     },
   });
 
   await assert.rejects(
-    forkAndCreateIssue({
+    forkAndPrepare({
       client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
       repo: { owner: "me", name: "mine" },
-      title: "memo",
     }),
     /あなた自身のものです/,
   );
@@ -172,6 +206,7 @@ test("retries once when Issues are disabled between check and creation", async (
         full_name: "me/stream",
         fork: true,
         has_issues: true,
+        html_url: "https://github.com/me/stream",
         parent: { full_name: "up/stream" },
       },
     },
@@ -179,13 +214,15 @@ test("retries once when Issues are disabled between check and creation", async (
       count === 1
         ? { status: 410, body: { message: "Issues are disabled for this repo" } }
         : { status: 201, body: { number: 2, html_url: "https://github.com/me/stream/issues/2" } },
-    "PATCH /repos/me/stream": { body: { full_name: "me/stream", has_issues: true } },
+    "PATCH /repos/me/stream": {
+      body: { full_name: "me/stream", has_issues: true, html_url: "https://github.com/me/stream" },
+    },
   });
 
-  const result = await forkAndCreateIssue({
+  const result = await forkAndPrepare({
     client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
     repo: { owner: "up", name: "stream" },
-    title: "memo",
+    issue: { title: "memo" },
   });
 
   assert.equal(result.issue.number, 2);
@@ -205,17 +242,4 @@ test("maps API errors to readable messages", async () => {
     assert.match(describeError(error), /トークンが無効/);
     return true;
   });
-});
-
-test("requires a title", async () => {
-  const fake = makeFetch({});
-  await assert.rejects(
-    forkAndCreateIssue({
-      client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
-      repo: { owner: "up", name: "stream" },
-      title: "   ",
-    }),
-    /タイトル/,
-  );
-  assert.equal(fake.calls.length, 0);
 });
