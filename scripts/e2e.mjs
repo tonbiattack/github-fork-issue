@@ -336,24 +336,34 @@ async function main() {
   assert.ok(fs.existsSync(path.join(DEST, ".git")), "popup close must not cancel the job");
 
   // 5. Refresh the documentation screenshot from the current popup markup.
+  await evaluate(worker, `chrome.storage.local.set({ cloneRoot: "C:\\\\src" })`, {
+    awaitPromise: true,
+  });
   const shotPage = await pageFor(
     `chrome-extension://${STORE_ID}/popup/popup.html?tab=1&repo=octocat/Spoon-Knife`,
   );
   await evaluate(shotPage, `document.body.classList.add("tab")`);
   await shotPage.send("Emulation.setDeviceMetricsOverride", {
     width: 380,
-    height: 900,
-    deviceScaleFactor: 2,
+    height: 1400,
+    deviceScaleFactor: 1,
     mobile: false,
   });
-  const bodyHeight = await evaluate(
-    shotPage,
-    "Math.ceil(document.body.getBoundingClientRect().height)",
+  const bodyHeight = Math.min(
+    await evaluate(shotPage, "Math.ceil(document.body.getBoundingClientRect().height)"),
+    1400,
   );
+  // Capture the viewport exactly: combining a 2x device scale with a 1x clip
+  // makes Chrome return a tiled image.
+  await shotPage.send("Emulation.setDeviceMetricsOverride", {
+    width: 380,
+    height: bodyHeight,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
   const shot = await shotPage.send("Page.captureScreenshot", {
     format: "png",
-    captureBeyondViewport: true,
-    clip: { x: 0, y: 0, width: 380, height: Math.min(bodyHeight, 1400), scale: 1 },
+    captureBeyondViewport: false,
   });
   fs.writeFileSync(
     fileURLToPath(new URL("../docs/popup.png", import.meta.url)),

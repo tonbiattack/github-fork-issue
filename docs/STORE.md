@@ -26,9 +26,8 @@
 
 - カテゴリ: Developer Tools
 - 言語: 日本語
-- プライバシーポリシー URL: GitHub Pages で `docs/privacy.html` を公開した URL
-  （例: `https://tonbiattack.github.io/github-fork-issue/privacy.html`）
-- スクリーンショット: `docs/popup.png` を 1280x800 などのストア要件に合うよう配置
+- プライバシーポリシー URL: `https://tonbiattack.github.io/github-fork-issue/privacy.html`
+- スクリーンショット: `docs/screenshot-1280x800.png`（1280x800）
 
 ## 権限の説明文（審査用）
 
