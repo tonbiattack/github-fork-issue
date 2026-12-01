@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub Fork &amp; Issue</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../icons/icon-32.png" alt="" width="24" height="24" />
+      <h1>GitHub Fork &amp; Issue</h1>
+    </header>
+
+    <main>
+      <form id="form">
+        <section>
+          <label for="repo">リポジトリ</label>
+          <input id="repo" name="repo" placeholder="owner/repo" autocomplete="off" required />
+          <p class="hint">現在のタブのリポジトリを自動で入力します。</p>
+        </section>
+
+        <section>
+          <label for="title">Issue タイトル</label>
+          <input id="title" name="title" autocomplete="off" required />
+          <label for="body">本文</label>
+          <textarea id="body" name="body" rows="7"></textarea>
+        </section>
+
+        <button id="run" class="primary" type="submit">フォークして Issue を作成</button>
+      </form>
+
+      <p id="status" class="status" role="status"></p>
+
+      <details id="settings">
+        <summary>トークン設定</summary>
+        <label for="token">GitHub トークン</label>
+        <div class="row">
+          <input id="token" type="password" autocomplete="off" placeholder="ghp_..." />
+          <button id="save-token" class="secondary" type="button">保存</button>
+        </div>
+        <p class="hint">
+          <a
+            href="https://github.com/settings/tokens/new?scopes=public_repo&description=github-fork-issue"
+            target="_blank"
+            rel="noreferrer"
+            >classic トークンを作成</a
+          >
+          （Public のみなら <code>public_repo</code>、Private も扱うなら <code>repo</code>）
+        </p>
+        <p id="token-status" class="status"></p>
+      </details>
+    </main>
+
+    <footer>トークンは chrome.storage.local にのみ保存され、api.github.com 以外へは送信しません。</footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

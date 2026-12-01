@@ -1,0 +1,42 @@
+#github-fork-issue-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483000;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  background: #1f6feb;
+  color: #fff;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+#github-fork-issue-fab:hover {
+  background: #1a5fd0;
+}
+
+#github-fork-issue-fab:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+#github-fork-issue-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 70px;
+  z-index: 2147483000;
+  max-width: 360px;
+  padding: 10px 12px;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  background: #161b22;
+  color: #e6edf3;
+  font: 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+#github-fork-issue-toast.error {
+  border-color: #f85149;
+}
