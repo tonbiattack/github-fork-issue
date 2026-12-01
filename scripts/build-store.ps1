@@ -1,0 +1,97 @@
+#requires -Version 5.1
+<#
+.SYNOPSIS
+  Build the Chrome Web Store ZIP from extension/.
+
+.DESCRIPTION
+  The ZIP root must contain manifest.json (not an "extension/" folder).
+  The private key in store/extension-key.pem is never included; only the
+  public "key" already embedded in manifest.json.
+#>
+[CmdletBinding()]
+param(
+  [string]$OutputDir = "dist"
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$extensionDir = Join-Path $root "extension"
+$manifestPath = Join-Path $extensionDir "manifest.json"
+$keyPath = Join-Path $root "store\extension-key.pem"
+$idPath = Join-Path $root "store\extension-id.txt"
+
+if (-not (Test-Path -LiteralPath $manifestPath)) {
+  throw "manifest.json not found: $manifestPath"
+}
+
+# manifest.json is UTF-8 without BOM; Windows PowerShell 5.1 would read it as ANSI.
+$manifest = [IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+if (-not $manifest.version) {
+  throw "manifest.json has no version"
+}
+if (-not $manifest.key) {
+  throw "manifest.json has no 'key'; the extension ID would change on every load"
+}
+
+$expectedId = ([IO.File]::ReadAllText($idPath, [Text.Encoding]::UTF8)).Trim()
+if ($expectedId) {
+  Write-Host "Store extension ID: $($expectedId.Trim())"
+}
+if (-not (Test-Path -LiteralPath $keyPath)) {
+  Write-Warning "store/extension-key.pem is missing. Back it up, or the store ID cannot be reproduced on another machine."
+}
+
+$required = @(
+  "manifest.json",
+  "background.js",
+  "content\content.js",
+  "popup\popup.html",
+  "popup\popup.js",
+  "icons\icon-128.png"
+)
+foreach ($item in $required) {
+  $path = Join-Path $extensionDir $item
+  if (-not (Test-Path -LiteralPath $path)) {
+    throw "missing file for the store package: $item"
+  }
+}
+
+$outDir = Join-Path $root $OutputDir
+New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+$zipPath = Join-Path $outDir ("github-fork-issue-{0}.zip" -f $manifest.version)
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("fork-issue-store-" + [guid]::NewGuid().ToString("N"))
+
+try {
+  New-Item -ItemType Directory -Path $stage -Force | Out-Null
+  Copy-Item -Path (Join-Path $extensionDir "*") -Destination $stage -Recurse -Force
+
+  # Never ship the private key, source maps, or stray test fixtures.
+  Get-ChildItem -LiteralPath $stage -Recurse -Force -File |
+    Where-Object { $_.Extension -in ".pem", ".map" } |
+    Remove-Item -Force
+  if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+
+  # Compress-Archive writes backslashes on Windows; the ZIP spec (and Chrome)
+  # requires forward slashes, so build the archive entry by entry.
+  Add-Type -AssemblyName System.IO.Compression
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+  try {
+    Get-ChildItem -LiteralPath $stage -Recurse -Force -File | ForEach-Object {
+      $relative = $_.FullName.Substring($stage.Length + 1).Replace("\", "/")
+      [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+        $zip, $_.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+  } finally {
+    $zip.Dispose()
+  }
+
+  $item = Get-Item -LiteralPath $zipPath
+  $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
+  Write-Host ("Created: {0} ({1:N0} bytes)" -f $item.FullName, $item.Length)
+  Write-Host "SHA256: $hash"
+} finally {
+  if (Test-Path -LiteralPath $stage) {
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}

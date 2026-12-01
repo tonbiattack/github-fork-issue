@@ -23,6 +23,11 @@ func TestRepoURL(t *testing.T) {
 		{"traversal", "https://github.com/a/..", "", "", true},
 		{"space", "https://github.com/a/b c", "", "", true},
 		{"shell", "https://github.com/a/b;rm", "", "", true},
+		{"reserved device", "https://github.com/a/con", "", "", true},
+		{"reserved device extension", "https://github.com/a/COM1.txt", "", "", true},
+		{"trailing dot", "https://github.com/a/repo.", "", "", true},
+		{"trailing space", "https://github.com/a/repo%20", "", "", true},
+		{"userinfo", "https://user@github.com/a/b", "", "", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

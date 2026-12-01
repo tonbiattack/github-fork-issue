@@ -69,7 +69,9 @@ export function parseRepoFromUrl(value) {
   let name = decodeURIComponent(parts[1]);
   name = name.replace(/\.git$/i, "");
 
-  if (!owner || !name || name === "." || name === "..") return null;
+  if (!owner || !name || owner === "." || owner === ".." || name === "." || name === "..") {
+    return null;
+  }
   if (RESERVED_OWNERS.has(owner.toLowerCase())) return null;
   if (RESERVED_OWNERS.has(name.toLowerCase()) && parts.length >= 2) {
     // e.g. /owner/settings is a profile tab, not a repository.
@@ -94,6 +96,7 @@ export function parseRepoInput(input) {
   const match = text.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/);
   if (!match) return null;
   const [, owner, name] = match;
+  if (owner === "." || owner === ".." || name === "." || name === "..") return null;
   if (RESERVED_OWNERS.has(owner.toLowerCase())) return null;
   return { owner, name, fullName: `${owner}/${name}` };
 }

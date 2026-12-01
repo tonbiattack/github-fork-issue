@@ -65,12 +65,18 @@ func Run(ctx context.Context, req Request, log io.Writer) (string, error) {
 }
 
 func checkDestination(dest string) error {
-	info, err := os.Stat(dest)
+	info, err := os.Lstat(dest)
 	if os.IsNotExist(err) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("保存先を確認できませんでした: %w", err)
+	}
+	// Refuse symlinks and junctions: cloning through a link would write to a
+	// directory the user did not choose. Windows junctions are not always
+	// reported as ModeSymlink, but os.Readlink resolves them.
+	if _, err := os.Readlink(dest); err == nil || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("保存先がシンボリックリンクまたはジャンクションです: %s", dest)
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("同名のファイルが既にあります: %s", dest)

@@ -3,7 +3,9 @@
 node_modules/
 bin/
 .tmp-*/
+store/extension-key.pem
 *.zip
 *.crx
 .DS_Store
 Thumbs.db
+dist/

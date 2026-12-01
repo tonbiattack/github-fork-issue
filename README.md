@@ -2,6 +2,8 @@
 
 GitHub のリポジトリページから **1 クリックで、フォーク → Issues の有効化 → ローカルへ clone** まで行う Chrome 拡張です。フォークは main だけでなく **すべてのブランチ** をコピーします。
 
+> 本拡張は GitHub 非公式のツールです。GitHub, Inc. とは関係ありません。
+
 ![ポップアップ](docs/popup.png)
 
 ## できること
@@ -17,9 +19,9 @@ GitHub のリポジトリページから **1 クリックで、フォーク → 
 
 ## 必要なもの
 
-- Google Chrome（デスクトップ）
+- Google Chrome（デスクトップ、116 以降を推奨）
 - GitHub の Personal Access Token（classic、`public_repo` または `repo`）
-- clone まで行う場合のみ: Windows、Git for Windows、Go 1.24+（ネイティブホストのビルド用）
+- clone まで行う場合のみ: Windows 10/11、Git for Windows、Go 1.24+（ネイティブホストのビルド用。配布 ZIP にはビルド済み exe を同梱）
 
 ## インストール
 
@@ -30,7 +32,7 @@ GitHub のリポジトリページから **1 クリックで、フォーク → 
 3. 右上の **デベロッパーモード** をオンにする
 4. **パッケージ化されていない拡張機能を読み込む** で `extension` フォルダを選ぶ
 
-拡張のビルド作業はありません。表示された拡張 ID を控えておきます（ネイティブホストの登録に使います）。
+拡張のビルド作業はありません。`manifest.json` の `key` により拡張 ID は常に `neflkgjegfcbdcjpaoomhlcganegkefm`（`store/extension-id.txt`）になります。この ID はネイティブホストの登録に使います。
 
 ### 2. ネイティブホストを登録する（clone を使う場合）
 
@@ -43,7 +45,7 @@ GitHub のリポジトリページから **1 クリックで、フォーク → 
 
 `setup.ps1` はホストをビルドし、`%LOCALAPPDATA%\GitHubForkIssue` に配置して、現在のユーザーのレジストリ（HKCU）に Native Messaging ホストとして登録します。管理者権限は不要です。
 
-- 既定の拡張 ID は、このリポジトリの `extension` フォルダを読み込んだときの ID です。
+- 既定の拡張 ID は `neflkgjegfcbdcjpaoomhlcganegkefm` です（`manifest.json` の `key` で固定）。
 - 別の場所から読み込んでいる場合は、`chrome://extensions` で ID を確認して渡してください。
 
   ```powershell
@@ -64,7 +66,7 @@ GitHub のリポジトリページから **1 クリックで、フォーク → 
    - Private リポジトリも扱う: `repo`
 3. 生成したトークンを貼り付けて **保存**
 
-トークンは `chrome.storage.local` にだけ保存され、`api.github.com` 以外へは送信しません。不要になったら GitHub 側で revoke してください。
+トークンは `chrome.storage.local` にだけ保存され、`api.github.com` 以外へは送信しません。`chrome.storage.local` は `TRUSTED_CONTEXTS` に制限しているため、GitHub ページの Content Script からは読み取れません。トークンを使って GitHub API を呼ぶのは service worker だけで、ポップアップは「トークン確認」を service worker に依頼します。不要になったら GitHub 側で revoke してください。
 
 ## 使い方
 
@@ -106,14 +108,14 @@ GitHub 上のリポジトリへのリンクを右クリックし、**Fork して
 3. Issues が無効なら `PATCH /repos/{owner}/{repo}` で有効化
 4. `git clone -- <フォーク URL> <保存先>\<repo>` をネイティブホストで実行
 
-自分のリポジトリ（フォークでないもの）では実行できません。
+自分のリポジトリ（フォークでないもの）では実行できません。同じリポジトリの処理は 1 つに集約され、ポップアップを閉じても処理は継続します。ジョブの状態は `chrome.storage.local` の `job:<id>` に保存し、service worker が再起動した場合は「中断」として扱います（フォークだけ作られて clone されない状態を放置しないため、clone 前にネイティブホストの存在とバージョンを確認します）。
 
 ## 権限
 
 | 権限 | 用途 |
 | --- | --- |
-| `storage` | トークンと保存先フォルダの保存 |
-| `tabs` | 表示中のリポジトリの取得、セットアップ画面を開く |
+| `storage` | トークン・保存先フォルダ・ジョブ状態の保存 |
+| `activeTab` | ポップアップを開いたときの表示中タブ URL の取得 |
 | `contextMenus` | 右クリックメニュー |
 | `notifications` | 右クリック実行の結果通知 |
 | `nativeMessaging` | Clone のネイティブホスト呼び出し |
@@ -128,13 +130,22 @@ GitHub 上のリポジトリへのリンクを右クリックし、**Fork して
 - Clone 先は空きフォルダか存在しないパスに限ります（既存フォルダは上書きしません）
 - Private リポジトリの clone は、ローカルの Git Credential Manager など既存の認証に委ねます（ホストは対話プロンプトを無効にします）
 - ブランチを選んで clone する UI はありません（全ブランチを取得し、既定ブランチを checkout します）
+- Chrome Web Store 版は `store/` の固定 ID とネイティブホストの手動インストールが必要です（Native Messaging はストア配布だけでは完結しません）
+
+## プライバシー
+
+- 収集・送信するデータは、ユーザーが入力した GitHub トークン、リポジトリ名、保存先フォルダだけです。
+- トークンと保存先は端末内の `chrome.storage.local` に保存し、開発者のサーバーへは送りません。
+- GitHub API 以外への通信は行いません。詳細は [プライバシーポリシー](docs/privacy.html) を参照してください。
 
 ## セキュリティ
 
-- トークンは拡張の `chrome.storage.local` のみに保存し、`api.github.com` 以外へ送りません。
-- ページ上のボタンは service worker に処理を依頼し、ページ側にトークンを渡しません。
-- ネイティブホストは受け取った URL が `https://github.com/<owner>/<repo>` 形式であること、保存先が絶対パスであることを検証してから `git clone` を実行します。
-- ホストはシェルを介さず `git` を直接起動します。
+- トークンは拡張の `chrome.storage.local` のみに保存し、`api.github.com` 以外へ送りません。`chrome.storage.local` は `TRUSTED_CONTEXTS` に制限し、Content Script から読めないようにしています。
+- ページ上のボタンは service worker に処理を依頼し、ページ側にトークンを渡しません。Content Script からの依頼は、送信元タブの URL とリポジトリが一致する場合だけ受け付けます。
+- ポップアップと Content Script からのメッセージは、拡張 ID・メッセージ種別・`owner/repo` 形式を検証します。
+- 同じリポジトリの同時実行は 1 ジョブに集約し、ジョブ ID は Content Script ごとに照合します。
+- ネイティブホストは受け取った URL が `https://github.com/<owner>/<repo>` 形式であること、保存先が絶対パスであること、Windows の予約名・symlink/junction でないことを検証してから `git clone` を実行します。
+- ホストはシェルを介さず `git` を絶対パスで直接起動し、入力は 1 MiB、clone は 10 分で打ち切ります。`GIT_TERMINAL_PROMPT=0` で対話プロンプトを無効にします。
 
 ## 開発
 
@@ -151,7 +162,7 @@ go build -o ..\bin\fork-issue-host.exe .\cmd\host
 
 `extension/` を読み込んだまま、変更後に `chrome://extensions` で再読み込みします。
 
-E2E（任意）は、拡張デバッグを有効にした Chrome を起動してから実行します。GitHub API は CDP でモックするため、実フォークやトークンは使いません。ネイティブホスト呼び出しもスタブします。
+E2E（任意）は、拡張デバッグを有効にした Chrome を起動してから実行します。GitHub API は CDP でモックするため、実フォークやトークンは使いません。ネイティブホストと `git clone` は実物を使い、公開リポジトリ `octocat/Spoon-Knife` を一時フォルダへ clone します。
 
 ```powershell
 chrome --headless=new --remote-debugging-port=9333 `
@@ -159,17 +170,31 @@ chrome --headless=new --remote-debugging-port=9333 `
 node scripts/e2e.mjs
 ```
 
+Chrome Web Store 用の ZIP を作る場合:
+
+```powershell
+npm run build:store
+# dist/github-fork-issue-<version>.zip
+```
+
 ```
 extension/
-  manifest.json
-  background.js          # 1 クリック処理、右クリックメニュー、通知
+  manifest.json          # 固定 ID 用の key、権限
+  background.js          # ジョブ管理、GitHub API、clone の段取り
   lib/github-api.js      # GitHub クライアントと fork → Issues 有効化
-  lib/native.js          # ネイティブホスト（clone）の呼び出し
+  lib/native.js          # ネイティブホスト（ping / clone ポート）
+  lib/messages.js        # ページ・ポップアップからの依頼の検証
   lib/repo.js            # URL / owner/repo の解析
   popup/                 # ポップアップ UI（保存先・トークン・実行）
   content/               # リポジトリページの Fork & Clone ボタン
-native-host/             # Go 製 Native Messaging ホスト
+native-host/             # Go 製 Native Messaging ホスト（0.4.0）
+  cmd/host/              # フレーム読み書き、ping / clone、heartbeat
+  internal/validate/     # GitHub URL・保存先・Windows 予約名の検証
+  internal/clone/        # git clone（10 分タイムアウト）
 installer/setup.ps1      # ホストのビルド・登録・解除
+scripts/                  # E2E、アイコン生成、ストア ZIP
+store/                   # 拡張 ID の固定鍵（秘密鍵は gitignore）
+docs/                    # プライバシーポリシー、ストア公開メモ
 test/                    # Node のユニットテスト
 ```
 

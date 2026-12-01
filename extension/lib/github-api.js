@@ -168,7 +168,7 @@ export async function forkAndEnableIssues({
     if (fork) {
       const expectedParent = (source.parent || source.source || source).full_name;
       const actualParent = (fork.parent || fork.source || {}).full_name;
-      if (!fork.fork || (actualParent && !sameRepo(actualParent, expectedParent))) {
+      if (!fork.fork || !actualParent || !sameRepo(actualParent, expectedParent)) {
         throw new Error(
           `${forkFullName} は ${source.full_name} のフォークではありません。` +
             "同名のリポジトリがあるため、名前を変更するか削除してから再実行してください。",

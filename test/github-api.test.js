@@ -117,6 +117,31 @@ test("reuses an existing fork without creating another one", async () => {
   assert.equal(fake.counts["POST /repos/me/stream/issues"], undefined);
 });
 
+test("rejects an existing fork of a different repository with the same name", async () => {
+  const fake = makeFetch({
+    "GET /user": { body: { login: "me" } },
+    "GET /repos/up/stream": { body: streamRepo },
+    "GET /repos/me/stream": {
+      body: {
+        full_name: "me/stream",
+        fork: true,
+        has_issues: true,
+        html_url: "https://github.com/me/stream",
+        parent: { full_name: "other/stream" },
+      },
+    },
+  });
+
+  await assert.rejects(
+    forkAndEnableIssues({
+      client: createClient({ token: "t", fetchImpl: fake.fetchImpl }),
+      repo: { owner: "up", name: "stream" },
+    }),
+    /のフォークではありません/,
+  );
+  assert.equal(fake.counts["PATCH /repos/me/stream"], undefined);
+});
+
 test("running on your own fork skips forking", async () => {
   const fake = makeFetch({
     "GET /user": { body: { login: "me" } },

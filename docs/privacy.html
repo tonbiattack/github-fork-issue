@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub Fork &amp; Issue プライバシーポリシー</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.7;
+      }
+      body {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1 {
+        font-size: 1.6rem;
+        margin-bottom: 0.25rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin-top: 2rem;
+        border-bottom: 1px solid #8884;
+        padding-bottom: 0.25rem;
+      }
+      code {
+        background: #8881;
+        padding: 0.1em 0.3em;
+        border-radius: 4px;
+      }
+      .muted {
+        color: #777;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>GitHub Fork &amp; Issue プライバシーポリシー</h1>
+    <p class="muted">最終更新: 2026-12-01</p>
+
+    <p>
+      GitHub Fork &amp; Issue（以下「本拡張」）は、GitHub のリポジトリをフォークし、Issues
+      を有効化し、ユーザーが指定したローカルフォルダへ clone するための Chrome 拡張です。本ポリシーは、本拡張が扱う情報とその目的を説明します。
+    </p>
+
+    <h2>収集・保存する情報</h2>
+    <ul>
+      <li>GitHub の Personal Access Token（ユーザーが入力した場合）</li>
+      <li>clone 先の親フォルダ（ユーザーが入力した場合）</li>
+      <li>実行中のジョブの状態（リポジトリ名、進捗、clone 先、エラー内容）</li>
+    </ul>
+    <p>
+      これらは端末内の <code>chrome.storage.local</code> にのみ保存されます。開発者のサーバーや第三者へ送信することはありません。
+    </p>
+
+    <h2>外部への送信</h2>
+    <ul>
+      <li>
+        GitHub API（<code>https://api.github.com</code>）への送信: トークン、リポジトリ名、フォーク・Issues
+        有効化のリクエスト。GitHub のプライバシーポリシーが適用されます。
+      </li>
+      <li>
+        ローカルのネイティブホストへの送信: clone するリポジトリ URL と保存先フォルダ。端末内の
+        <code>git clone</code> にだけ使います。
+      </li>
+    </ul>
+    <p>本拡張は、アクセス解析、広告、トラッキングを行いません。</p>
+    <p>
+      本拡張が扱うデータは、拡張の単一目的（フォーク、Issues の有効化、ローカル clone）のためだけに使用します。データを販売・第三者提供したり、広告や与信判断に使ったりすることはありません。開発者がトークンやリポジトリ情報を閲覧することもありません（ユーザーが不具合報告で自ら添付した場合を除く）。
+    </p>
+
+    <h2>権限の用途</h2>
+    <ul>
+      <li><code>storage</code>: トークン、保存先、ジョブ状態の保存</li>
+      <li><code>activeTab</code>: ポップアップを開いたときのリポジトリ URL の取得</li>
+      <li><code>contextMenus</code>: 右クリックメニュー</li>
+      <li><code>notifications</code>: 右クリック実行の結果通知</li>
+      <li><code>nativeMessaging</code>: ローカル clone の実行</li>
+      <li><code>https://api.github.com/*</code>: GitHub API の呼び出し</li>
+    </ul>
+
+    <h2>保持と削除</h2>
+    <ul>
+      <li>トークンと保存先は、拡張の「トークン設定」から削除できます。</li>
+      <li>拡張を削除すると、<code>chrome.storage.local</code> のデータも削除されます。</li>
+      <li>ジョブ状態は完了後 15 分で削除されます。</li>
+    </ul>
+
+    <h2>セキュリティ</h2>
+    <ul>
+      <li>トークンは service worker だけが使用し、GitHub ページの Content Script からは読み取れません。</li>
+      <li>Content Script からの処理依頼は、表示中のリポジトリと一致する場合だけ受け付けます。</li>
+      <li>ネイティブホストは URL と保存先を検証し、シェルを介さず <code>git</code> を直接起動します。</li>
+    </ul>
+
+    <h2>お問い合わせ</h2>
+    <p>
+      本ポリシーに関する質問は
+      <a href="https://github.com/tonbiattack/github-fork-issue/issues">GitHub の Issue</a>
+      で受け付けます。
+    </p>
+  </body>
+</html>

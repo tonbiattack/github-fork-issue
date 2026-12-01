@@ -1,10 +1,18 @@
 {
   "manifest_version": 3,
   "name": "GitHub Fork & Issue",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "GitHub のリポジトリを全ブランチごとフォークし、Issues を有効化し、保存したフォルダへ 1 クリックで clone する Chrome 拡張です。",
-  "permissions": ["storage", "tabs", "contextMenus", "notifications", "nativeMessaging"],
-  "host_permissions": ["https://api.github.com/*"],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "contextMenus",
+    "notifications",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://api.github.com/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -27,10 +35,17 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://github.com/*"],
-      "js": ["content/content.js"],
-      "css": ["content/content.css"],
+      "matches": [
+        "https://github.com/*"
+      ],
+      "js": [
+        "content/content.js"
+      ],
+      "css": [
+        "content/content.css"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvahJIjZqnXWgWXRQseVdDFW9/7jCqWU4dZ8+rnwWF64sesWTLbzAIXktSXkzckdI+4heWmzyEtUY6//XS5Yg4UNTRrb4mrKzRCXadnCI/+ZAIfDQWd1N4iqDHOeyk4R7bf78u50Z4Q7OYUhaG0wg7XgRFM0UEP4cdGX1nGRRqQ7N4cJdFIrmF4pzN1X82/IxFE6DLOOg12esqaTRwOECB+YqBdlMAO1zxmpeMAEv2eUqY5D+pnhFAKWUv0Rx0QVD9mIdrOTier4UMP9yy7KC3HUvmeWNGUcb1PeKsjIluAtVWxpvctQhRi4KSK6eDqwtGp3jJSYkCV7ziPUZMkYVTQIDAQAB"
 }
