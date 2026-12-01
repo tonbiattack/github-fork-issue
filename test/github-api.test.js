@@ -82,6 +82,10 @@ test("forks a repository and enables Issues without creating an issue", async ()
   assert.equal(result.upstream.full_name, "up/stream");
   assert.equal(sleeps.length, 1);
   assert.equal(fake.counts["POST /repos/up/stream/forks"], 1);
+  const forkCall = fake.calls.find(
+    (call) => call.method === "POST" && call.path === "/repos/up/stream/forks",
+  );
+  assert.deepEqual(forkCall.body, { default_branch_only: false });
   assert.equal(fake.counts["PATCH /repos/me/stream"], 1);
   assert.equal(fake.counts["POST /repos/me/stream/issues"], undefined);
   assert.ok(progress.some((message) => message.includes("フォークしています")));

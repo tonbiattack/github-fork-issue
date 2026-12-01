@@ -1,6 +1,7 @@
 import { createClient, describeError, forkAndPrepare } from "../lib/github-api.js";
 import { parseRepoFromUrl, parseRepoInput } from "../lib/repo.js";
 import { defaultIssueBody, defaultIssueTitle } from "../lib/defaults.js";
+import { cloneRepo } from "../lib/native.js";
 
 const repoInput = document.getElementById("repo");
 const titleInput = document.getElementById("title");
@@ -13,10 +14,17 @@ const status = document.getElementById("status");
 const settings = document.getElementById("settings");
 const runButton = document.getElementById("run");
 const form = document.getElementById("form");
+const done = document.getElementById("done");
+const doneTitle = document.getElementById("done-title");
+const openUrl = document.getElementById("open-url");
+const cloneRootInput = document.getElementById("clone-root");
+const cloneButton = document.getElementById("clone");
+const cloneStatus = document.getElementById("clone-status");
 
 let lastRepo = null;
 let lastTitle = "";
 let lastBody = "";
+let lastResult = null;
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -25,6 +33,10 @@ form.addEventListener("submit", (event) => {
 
 document.getElementById("save-token").addEventListener("click", saveToken);
 createIssueInput.addEventListener("change", syncMode);
+cloneButton.addEventListener("click", runClone);
+cloneRootInput.addEventListener("change", () => {
+  chrome.storage.local.set({ cloneRoot: cloneRootInput.value.trim() });
+});
 
 repoInput.addEventListener("input", () => {
   const repo = parseRepoInput(repoInput.value);
@@ -45,9 +57,10 @@ function syncMode() {
 }
 
 async function init() {
-  const { token } = await chrome.storage.local.get("token");
-  tokenInput.value = token || "";
-  if (!token) {
+  const stored = await chrome.storage.local.get(["token", "cloneRoot"]);
+  tokenInput.value = stored.token || "";
+  cloneRootInput.value = stored.cloneRoot || "";
+  if (!stored.token) {
     settings.open = true;
     setStatus("先にトークンを設定してください。", "error");
   }
@@ -123,18 +136,52 @@ async function submit() {
       issue: createIssueInput.checked ? { title, body: bodyInput.value } : null,
       onProgress: (message) => setStatus(message),
     });
-    setStatus(
-      result.kind === "issue"
-        ? `Issue を作成しました: ${result.url}`
-        : `Issues を有効化しました: ${result.url}`,
-      "ok",
-    );
-    await chrome.tabs.create({ url: result.url });
-    window.close();
+    lastResult = result;
+    showDone(result);
+    setStatus("");
   } catch (error) {
     setStatus(describeError(error), "error");
   } finally {
     runButton.disabled = false;
+  }
+}
+
+function showDone(result) {
+  done.hidden = false;
+  doneTitle.textContent =
+    result.kind === "issue" ? "Issue を作成しました" : "Issues を有効化しました";
+  openUrl.href = result.url;
+  openUrl.textContent = result.kind === "issue" ? "Issue を開く" : "Issues を開く";
+  setCloneStatus("");
+  if (!cloneRootInput.value.trim()) {
+    cloneRootInput.focus();
+  }
+}
+
+async function runClone() {
+  if (!lastResult) return;
+  const root = cloneRootInput.value.trim();
+  if (!root) {
+    setCloneStatus("Clone 先の親フォルダを指定してください。", "error");
+    cloneRootInput.focus();
+    return;
+  }
+  const forkUrl = String(lastResult.fork.html_url || "").replace(/\.git$/, "");
+  if (!forkUrl) {
+    setCloneStatus("フォーク先の URL が取得できませんでした。", "error");
+    return;
+  }
+
+  cloneButton.disabled = true;
+  setCloneStatus("clone しています…");
+  await chrome.storage.local.set({ cloneRoot: root });
+  try {
+    const path = await cloneRepo({ url: `${forkUrl}.git`, root });
+    setCloneStatus(`clone しました: ${path}`, "ok");
+  } catch (error) {
+    setCloneStatus(error?.message || String(error), "error");
+  } finally {
+    cloneButton.disabled = false;
   }
 }
 
@@ -146,4 +193,9 @@ function setStatus(text, kind = "") {
 function setTokenStatus(text, kind = "") {
   tokenStatus.textContent = text;
   tokenStatus.className = `status ${kind}`.trim();
+}
+
+function setCloneStatus(text, kind = "") {
+  cloneStatus.textContent = text;
+  cloneStatus.className = `status ${kind}`.trim();
 }

@@ -8,6 +8,7 @@
 // removal of --load-extension does not matter. GitHub's API is mocked through
 // CDP Fetch, so no token or real fork is used.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const PORT = process.env.CDP_PORT || "9333";
@@ -256,27 +257,85 @@ async function main() {
     })()`,
   );
 
-  // First run: default is "fork and enable Issues" only.
+  // First run: default is "fork and enable Issues" only. The popup stays
+  // open, shows a result panel, and offers "Clone locally".
   await evaluate(page, `document.getElementById("run").click()`);
   await waitFor(
-    () =>
-      evaluate(
-        page,
-        `document.getElementById("status").textContent.includes("Issues を有効化しました") ||
-         document.getElementById("status").className.includes("error")`,
-      ),
+    () => evaluate(page, `!document.getElementById("done").hidden`),
     { label: "enabling issues", timeout: 20000 },
   );
-  const statusText = await evaluate(page, `document.getElementById("status").textContent`);
-  assert.match(statusText, /Issues を有効化しました/);
+  assert.equal(
+    await evaluate(page, `document.getElementById("done-title").textContent`),
+    "Issues を有効化しました",
+  );
+  assert.equal(
+    await evaluate(page, `document.getElementById("open-url").href`),
+    "https://github.com/me/Spoon-Knife/issues",
+  );
   assert.ok(calls.includes("POST /repos/octocat/Spoon-Knife/forks"), calls.join(", "));
   assert.ok(calls.includes("PATCH /repos/me/Spoon-Knife"), calls.join(", "));
   assert.ok(!calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
-  assert.deepEqual(await evaluate(page, "window.__created"), [
-    "https://github.com/me/Spoon-Knife/issues",
-  ]);
+  assert.deepEqual(await evaluate(page, "window.__created"), []);
 
-  // Second run: opting in creates the Issue and opens it.
+  // "Clone locally" calls the native host with the fork URL and chosen root.
+  await evaluate(
+    page,
+    `(() => {
+      window.__native = [];
+      window.__nativeError = null;
+      try {
+        chrome.runtime.sendNativeMessage = (host, message, callback) => {
+          window.__native.push({ host, message });
+          setTimeout(() => callback({ ok: true, path: "C:\\\\src\\\\Spoon-Knife" }), 0);
+        };
+      } catch (error) {
+        window.__nativeError = String(error);
+      }
+      const input = document.getElementById("clone-root");
+      input.value = "C:\\\\src";
+      input.dispatchEvent(new Event("change"));
+    })()`,
+  );
+  await evaluate(page, `document.getElementById("clone").click()`);
+  await waitFor(
+    () => evaluate(page, `document.getElementById("clone-status").textContent.includes("clone しました")`),
+    { label: "native clone", timeout: 10000 },
+  );
+  assert.equal(await evaluate(page, "window.__nativeError"), null);
+  const native = await evaluate(page, "window.__native");
+  assert.deepEqual(native[0], {
+    host: "com.tonbiattack.fork_issue",
+    message: {
+      command: "clone",
+      url: "https://github.com/me/Spoon-Knife.git",
+      root: "C:\\src",
+    },
+  });
+  assert.match(await evaluate(page, `document.getElementById("clone-status").textContent`), /C:\\src\\Spoon-Knife/);
+
+  // Refresh the documentation screenshot from the real popup markup.
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width: 380,
+    height: 900,
+    deviceScaleFactor: 2,
+    mobile: false,
+  });
+  const bodyHeight = await evaluate(
+    page,
+    "Math.ceil(document.body.getBoundingClientRect().height)",
+  );
+  const shot = await page.send("Page.captureScreenshot", {
+    format: "png",
+    captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: 380, height: bodyHeight, scale: 1 },
+  });
+  fs.writeFileSync(
+    fileURLToPath(new URL("../docs/popup.png", import.meta.url)),
+    Buffer.from(shot.data, "base64"),
+  );
+  await page.send("Emulation.clearDeviceMetricsOverride");
+
+  // Second run: opting in creates the Issue and shows it in the result panel.
   await evaluate(page, `document.getElementById("create-issue").click()`);
   assert.equal(await evaluate(page, "document.getElementById('issue-fields').hidden"), false);
   assert.match(await evaluate(page, "document.getElementById('title').value"), /Spoon-Knife/);
@@ -285,20 +344,16 @@ async function main() {
     () =>
       evaluate(
         page,
-        `document.getElementById("status").textContent.includes("Issue を作成しました") ||
-         document.getElementById("status").className.includes("error")`,
+        `document.getElementById("done-title").textContent === "Issue を作成しました"`,
       ),
     { label: "issue creation", timeout: 20000 },
   );
-  assert.match(
-    await evaluate(page, `document.getElementById("status").textContent`),
-    /Issue を作成しました/,
-  );
   assert.ok(calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
   assert.equal(
-    (await evaluate(page, "window.__created")).at(-1),
+    await evaluate(page, `document.getElementById("open-url").href`),
     "https://github.com/me/Spoon-Knife/issues/1",
   );
+  assert.deepEqual(await evaluate(page, "window.__created"), []);
 
   console.log("E2E OK");
   console.log(calls.join("\n"));

@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "GitHub Fork & Issue",
-  "version": "0.1.0",
-  "description": "GitHub のリポジトリをフォークし、Issues を有効化する Chrome 拡張です。必要なら Issue も作成できます。",
-  "permissions": ["storage", "tabs", "contextMenus", "notifications"],
+  "version": "0.2.0",
+  "description": "GitHub のリポジトリを全ブランチごとフォークし、Issues を有効化し、ローカルに clone できる Chrome 拡張です。",
+  "permissions": ["storage", "tabs", "contextMenus", "notifications", "nativeMessaging"],
   "host_permissions": ["https://api.github.com/*"],
   "background": {
     "service_worker": "background.js",

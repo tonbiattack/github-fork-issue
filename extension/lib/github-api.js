@@ -71,7 +71,11 @@ export function createClient({ token, fetchImpl = globalThis.fetch, apiBase = AP
 
     /** @param {string} fullName */
     async forkRepo(fullName) {
-      return request(`/repos/${encodeFullName(fullName)}/forks`, { method: "POST", body: {} });
+      return request(`/repos/${encodeFullName(fullName)}/forks`, {
+        method: "POST",
+        // Copy every branch, not just the default one.
+        body: { default_branch_only: false },
+      });
     },
 
     /**

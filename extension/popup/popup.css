@@ -161,6 +161,40 @@ label.check input {
   color: var(--ok);
 }
 
+.done {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.done-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.done-head a {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.done .row {
+  align-items: center;
+  margin-top: 6px;
+}
+
+.done .row .status {
+  flex: 1;
+  margin: 0;
+}
+
+.done button {
+  white-space: nowrap;
+}
+
 details {
   margin-top: 4px;
   padding-top: 10px;

@@ -25,7 +25,7 @@
             <input id="create-issue" type="checkbox" />
             フォーク後に Issue も作成する
           </label>
-          <p class="hint">未チェックの場合は Issues を有効化して Issues ページを開きます。</p>
+          <p class="hint">未チェックの場合は Issues を有効化し、結果を表示します。</p>
         </section>
 
         <section id="issue-fields" hidden>
@@ -36,9 +36,34 @@
         </section>
 
         <button id="run" class="primary" type="submit">フォークして Issues を有効化</button>
+        <p class="hint">フォークは main だけでなく、すべてのブランチをコピーします。</p>
       </form>
 
       <p id="status" class="status" role="status"></p>
+
+      <section id="done" class="done" hidden>
+        <div class="done-head">
+          <strong id="done-title"></strong>
+          <a id="open-url" href="#" target="_blank" rel="noreferrer">開く</a>
+        </div>
+        <label for="clone-root">Clone 先の親フォルダ</label>
+        <input
+          id="clone-root"
+          placeholder="C:\src"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="row">
+          <button id="clone" class="secondary" type="button">Clone locally</button>
+          <span id="clone-status" class="status" role="status"></span>
+        </div>
+        <p class="hint">
+          <code>&lt;親フォルダ&gt;\&lt;repo&gt;</code> に git clone します。全ブランチを取得します。
+          <a href="https://github.com/tonbiattack/github-fork-issue#clone-locally" target="_blank" rel="noreferrer"
+            >セットアップ</a
+          >
+        </p>
+      </section>
 
       <details id="settings">
         <summary>トークン設定</summary>
