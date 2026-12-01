@@ -1,93 +1,78 @@
-import { createClient, describeError, forkAndPrepare } from "../lib/github-api.js";
-import { parseRepoFromUrl, parseRepoInput } from "../lib/repo.js";
-import { defaultIssueBody, defaultIssueTitle } from "../lib/defaults.js";
+import { createClient, describeError, forkAndEnableIssues } from "../lib/github-api.js";
 import { cloneRepo } from "../lib/native.js";
+import { parseRepoFromUrl, parseRepoInput } from "../lib/repo.js";
+
+const params = new URLSearchParams(location.search);
+if (params.get("tab") === "1") document.body.classList.add("tab");
 
 const repoInput = document.getElementById("repo");
-const titleInput = document.getElementById("title");
-const bodyInput = document.getElementById("body");
-const createIssueInput = document.getElementById("create-issue");
-const issueFields = document.getElementById("issue-fields");
 const tokenInput = document.getElementById("token");
 const tokenStatus = document.getElementById("token-status");
-const status = document.getElementById("status");
 const settings = document.getElementById("settings");
+const rootInput = document.getElementById("clone-root");
+const rootStatus = document.getElementById("root-status");
+const status = document.getElementById("status");
 const runButton = document.getElementById("run");
 const form = document.getElementById("form");
 const done = document.getElementById("done");
 const doneTitle = document.getElementById("done-title");
 const openUrl = document.getElementById("open-url");
-const cloneRootInput = document.getElementById("clone-root");
-const cloneButton = document.getElementById("clone");
-const cloneStatus = document.getElementById("clone-status");
-
-let lastRepo = null;
-let lastTitle = "";
-let lastBody = "";
-let lastResult = null;
+const cloneResult = document.getElementById("clone-result");
+const nativeHint = document.getElementById("native-hint");
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   submit();
 });
-
 document.getElementById("save-token").addEventListener("click", saveToken);
-createIssueInput.addEventListener("change", syncMode);
-cloneButton.addEventListener("click", runClone);
-cloneRootInput.addEventListener("change", () => {
-  chrome.storage.local.set({ cloneRoot: cloneRootInput.value.trim() });
-});
-
-repoInput.addEventListener("input", () => {
-  const repo = parseRepoInput(repoInput.value);
-  if (!repo) return;
-  applyDefaults(repo);
-});
+document.getElementById("save-root").addEventListener("click", () => saveRoot(true));
+rootInput.addEventListener("input", () => setRootStatus(""));
 
 init();
-syncMode();
-
-function syncMode() {
-  const createIssue = createIssueInput.checked;
-  issueFields.hidden = !createIssue;
-  titleInput.required = createIssue;
-  runButton.textContent = createIssue
-    ? "フォークして Issue を作成"
-    : "フォークして Issues を有効化";
-}
 
 async function init() {
   const stored = await chrome.storage.local.get(["token", "cloneRoot"]);
   tokenInput.value = stored.token || "";
-  cloneRootInput.value = stored.cloneRoot || "";
+  rootInput.value = stored.cloneRoot || "";
+
   if (!stored.token) {
     settings.open = true;
     setStatus("先にトークンを設定してください。", "error");
   }
+  if (params.get("setup") === "token") {
+    settings.open = true;
+    tokenInput.focus();
+  }
+  if (params.get("setup") === "root" || !stored.cloneRoot) {
+    rootInput.focus();
+    if (!stored.cloneRoot) {
+      setRootStatus(
+        params.get("setup") === "root"
+          ? "保存先フォルダを入力して「保存」を押してください。"
+          : "保存先フォルダ（clone 先の親）を入力して「保存」を押してください。",
+        "error",
+      );
+    }
+  }
 
-  let repo = parseRepoInput(new URLSearchParams(location.search).get("repo") || "");
+  let repo = parseRepoInput(params.get("repo") || "");
   if (!repo) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     repo = parseRepoFromUrl(tab?.url);
   }
-  if (repo) {
-    repoInput.value = repo.fullName;
-    applyDefaults(repo, true);
-  }
+  if (repo) repoInput.value = repo.fullName;
 }
 
-function applyDefaults(repo, force = false) {
-  const title = defaultIssueTitle(repo);
-  const body = defaultIssueBody(repo);
-  if (force || !titleInput.value.trim() || titleInput.value === lastTitle) {
-    titleInput.value = title;
+async function saveRoot(showMessage = false) {
+  const root = rootInput.value.trim();
+  if (!root) {
+    setRootStatus("保存先フォルダを入力してください。", "error");
+    rootInput.focus();
+    return false;
   }
-  if (force || !bodyInput.value.trim() || bodyInput.value === lastBody) {
-    bodyInput.value = body;
-  }
-  lastRepo = repo;
-  lastTitle = title;
-  lastBody = body;
+  await chrome.storage.local.set({ cloneRoot: root });
+  if (showMessage) setRootStatus("保存しました。", "ok");
+  return true;
 }
 
 async function saveToken() {
@@ -113,6 +98,11 @@ async function submit() {
     repoInput.focus();
     return;
   }
+  if (!(await saveRoot())) {
+    setStatus("保存先フォルダを設定してください。", "error");
+    return;
+  }
+  const root = rootInput.value.trim();
   const token = tokenInput.value.trim() || (await chrome.storage.local.get("token")).token;
   if (!token) {
     settings.open = true;
@@ -120,69 +110,39 @@ async function submit() {
     tokenInput.focus();
     return;
   }
-  const title = titleInput.value.trim();
-  if (createIssueInput.checked && !title) {
-    setStatus("Issue のタイトルを入力してください。", "error");
-    titleInput.focus();
-    return;
-  }
 
   runButton.disabled = true;
   setStatus("開始しています…");
+  let prepared = null;
   try {
-    const result = await forkAndPrepare({
+    prepared = await forkAndEnableIssues({
       client: createClient({ token }),
       repo,
-      issue: createIssueInput.checked ? { title, body: bodyInput.value } : null,
       onProgress: (message) => setStatus(message),
     });
-    lastResult = result;
-    showDone(result);
+    setStatus("clone しています…");
+    const path = await cloneRepo({
+      url: `${prepared.fork.html_url}.git`,
+      root,
+    });
+    showDone(prepared, path);
     setStatus("");
   } catch (error) {
+    if (prepared) showDone(prepared, null);
     setStatus(describeError(error), "error");
   } finally {
     runButton.disabled = false;
   }
 }
 
-function showDone(result) {
+function showDone(result, path) {
   done.hidden = false;
-  doneTitle.textContent =
-    result.kind === "issue" ? "Issue を作成しました" : "Issues を有効化しました";
+  doneTitle.textContent = "Issues を有効化しました";
   openUrl.href = result.url;
-  openUrl.textContent = result.kind === "issue" ? "Issue を開く" : "Issues を開く";
-  setCloneStatus("");
-  if (!cloneRootInput.value.trim()) {
-    cloneRootInput.focus();
-  }
-}
-
-async function runClone() {
-  if (!lastResult) return;
-  const root = cloneRootInput.value.trim();
-  if (!root) {
-    setCloneStatus("Clone 先の親フォルダを指定してください。", "error");
-    cloneRootInput.focus();
-    return;
-  }
-  const forkUrl = String(lastResult.fork.html_url || "").replace(/\.git$/, "");
-  if (!forkUrl) {
-    setCloneStatus("フォーク先の URL が取得できませんでした。", "error");
-    return;
-  }
-
-  cloneButton.disabled = true;
-  setCloneStatus("clone しています…");
-  await chrome.storage.local.set({ cloneRoot: root });
-  try {
-    const path = await cloneRepo({ url: `${forkUrl}.git`, root });
-    setCloneStatus(`clone しました: ${path}`, "ok");
-  } catch (error) {
-    setCloneStatus(error?.message || String(error), "error");
-  } finally {
-    cloneButton.disabled = false;
-  }
+  cloneResult.textContent = path ? `Clone しました: ${path}` : "";
+  cloneResult.className = path ? "status ok" : "status";
+  nativeHint.hidden = Boolean(path);
+  if (!path) rootInput.focus();
 }
 
 function setStatus(text, kind = "") {
@@ -195,7 +155,7 @@ function setTokenStatus(text, kind = "") {
   tokenStatus.className = `status ${kind}`.trim();
 }
 
-function setCloneStatus(text, kind = "") {
-  cloneStatus.textContent = text;
-  cloneStatus.className = `status ${kind}`.trim();
+function setRootStatus(text, kind = "") {
+  rootStatus.textContent = text;
+  rootStatus.className = `status ${kind}`.trim();
 }

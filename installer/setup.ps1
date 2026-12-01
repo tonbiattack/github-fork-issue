@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Installs the GitHub Fork & Issue native host so the extension can run
@@ -73,7 +73,7 @@ $built = Join-Path $RepoRoot 'bin\fork-issue-host.exe'
 if (Get-Command go -ErrorAction SilentlyContinue) {
   Push-Location (Join-Path $RepoRoot 'native-host')
   try {
-    go build -trimpath -ldflags '-s -w -X main.version=0.2.0' -o $built ./cmd/host
+    go build -trimpath -ldflags '-s -w -X main.version=0.3.0' -o $built ./cmd/host
     if ($LASTEXITCODE -ne 0) { throw 'go build に失敗しました' }
   } finally {
     Pop-Location

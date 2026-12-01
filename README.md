@@ -1,38 +1,43 @@
 # GitHub Fork & Issue
 
-GitHub のリポジトリページから **1 クリックでフォークし、そのフォークの Issues を有効化**する Chrome 拡張です。必要なら Issue まで作成でき、フォークを任意のフォルダへ **git clone** することもできます。
-
-- フォークは main だけでなく **すべてのブランチ** をコピーします（GitHub API の `default_branch_only: false`）。
-- フォークは既定で Issues が無効です。この拡張はフォーク後に Issues を有効化します。
-- ポップアップの **Clone locally** で、フォークを `<親フォルダ>\<repo>` に clone します。
+GitHub のリポジトリページから **1 クリックで、フォーク → Issues の有効化 → ローカルへ clone** まで行う Chrome 拡張です。フォークは main だけでなく **すべてのブランチ** をコピーします。
 
 ![ポップアップ](docs/popup.png)
 
 ## できること
 
-- リポジトリページ右下の **Fork & Issues** ボタンから実行
-- リポジトリへのリンクを右クリック → **Fork して Issues を有効化**
-- ツールバーのポップアップから、任意で Issue のタイトル・本文も指定
+- リポジトリページ右下の **Fork & Clone** ボタンで、フォーク・Issues 有効化・clone を一括実行
+- ツールバーのポップアップでも同じ処理を 1 ボタンで実行（表示中のリポジトリを自動入力）
+- リポジトリへのリンクを右クリック → **Fork して Issues を有効化して Clone**
+- **保存先フォルダを記憶** し、次回以降はフォルダを入力せずに clone
 - 既に自分のフォークがある場合は再利用（二重フォークしない）
 - Issues が既に有効なら余計な API 呼び出しをしない
-- 結果パネルから **Clone locally**（フォークをローカルへ clone）
-- 完了後にフォークの Issues ページ / 作成した Issue を開くリンクを表示
+- フォーク先の Issues ページへのリンクを表示
+- Issue の作成は行いません（Issues の有効化だけ）
+
+## 必要なもの
+
+- Google Chrome（デスクトップ）
+- GitHub の Personal Access Token（classic、`public_repo` または `repo`）
+- clone まで行う場合のみ: Windows、Git for Windows、Go 1.24+（ネイティブホストのビルド用）
 
 ## インストール
+
+### 1. 拡張を読み込む
 
 1. このリポジトリを取得する
 2. Chrome で `chrome://extensions` を開く
 3. 右上の **デベロッパーモード** をオンにする
 4. **パッケージ化されていない拡張機能を読み込む** で `extension` フォルダを選ぶ
 
-拡張のビルド作業はありません。
+拡張のビルド作業はありません。表示された拡張 ID を控えておきます（ネイティブホストの登録に使います）。
 
-### Clone locally を使う場合（ネイティブホスト）
+### 2. ネイティブホストを登録する（clone を使う場合）
 
 `git clone` はブラウザから直接実行できないため、小さなネイティブホストを使います。Windows 専用です。
 
 ```powershell
-# Go 1.24+ と Git for Windows が必要
+# リポジトリのルートで
 .\installer\setup.ps1
 ```
 
@@ -51,9 +56,7 @@ GitHub のリポジトリページから **1 クリックでフォークし、�
   .\installer\setup.ps1 -Uninstall
   ```
 
-## トークンの設定
-
-初回だけ GitHub の Personal Access Token を設定します。
+### 3. トークンを設定する
 
 1. 拡張のアイコンを開き、**トークン設定** を開く
 2. [classic トークン作成画面](https://github.com/settings/tokens/new?scopes=public_repo&description=github-fork-issue) を開く
@@ -65,43 +68,43 @@ GitHub のリポジトリページから **1 クリックでフォークし、�
 
 ## 使い方
 
-### リポジトリページから
+### 初回: 保存先フォルダを決める
 
-右下の **Fork & Issues** を押すと、フォークと Issues の有効化が始まり、フォークの Issues ページが新しいタブで開きます。
-
-### ポップアップから
-
-拡張アイコンを開くと、表示中のリポジトリが自動で入力されます。
-
-- そのまま **フォークして Issues を有効化** を押す
-- **フォーク後に Issue も作成する** にチェックすると、タイトルと本文を編集して Issue まで作成できます
-- 完了後、結果パネルに **Issues を開く / Issue を開く** リンクが出ます
-
-### Clone locally
-
-結果パネルの **Clone 先の親フォルダ** に `C:\src` のような絶対パスを入れて **Clone locally** を押します。
+ポップアップを開くと、トークンが設定済みで保存先が未設定の場合、**保存先フォルダ** が強調されます。
 
 ```text
 C:\src
-  └─ Spoon-Knife   ← フォークが clone される
 ```
 
-- 保存先が無ければ親フォルダごと作成します。
-- 同名のフォルダが既にある場合は上書きせずエラーにします。
-- `git clone` は全ブランチを取得します（`--single-branch` は使いません）。
-- Private リポジトリは、ローカルの Git Credential Manager など既存の認証に委ねます。ホストは対話プロンプトを無効にして実行します。
+のように clone 先の親フォルダを入力して **保存** を押します。`<保存先>\<リポジトリ名>` に clone されます。保存先が無ければ親フォルダごと作成します。
 
-### 右クリックから
+### 2 回目以降: 1 ボタン
 
-GitHub 上のリポジトリへのリンクを右クリックし、**Fork して Issues を有効化** を選びます。一覧ページからそのまま実行できます。
+- リポジトリページ右下の **Fork & Clone** を押す
+- または拡張アイコンを開いて **フォークして Issues を有効化して Clone** を押す
+- または GitHub 上のリポジトリリンクを右クリック → **Fork して Issues を有効化して Clone**
+
+処理の流れ:
+
+```text
+フォーク（全ブランチ）
+  → Issues を有効化
+  → <保存先>\<repo> に git clone
+  → 完了パネルに Issues へのリンクと clone 先を表示
+```
+
+保存先は `chrome.storage.local` に保存されるため、次回はフォルダを入力する必要はありません。
+
+### 右クリックメニュー
+
+GitHub 上のリポジトリへのリンクを右クリックし、**Fork して Issues を有効化して Clone** を選びます。一覧ページからそのまま実行できます。
 
 ## 動作の流れ
 
 1. 認証ユーザーとリポジトリ情報を取得
 2. 自分のフォークがなければ `POST /repos/{owner}/{repo}/forks`（`default_branch_only: false`）で作成し、準備できるまで待つ
 3. Issues が無効なら `PATCH /repos/{owner}/{repo}` で有効化
-4. Issue 作成を指定した場合だけ `POST /repos/{owner}/{repo}/issues` で作成
-5. Clone を指定した場合、ネイティブホストが `git clone -- <fork URL> <親フォルダ>\<repo>` を実行
+4. `git clone -- <フォーク URL> <保存先>\<repo>` をネイティブホストで実行
 
 自分のリポジトリ（フォークでないもの）では実行できません。
 
@@ -109,11 +112,11 @@ GitHub 上のリポジトリへのリンクを右クリックし、**Fork して
 
 | 権限 | 用途 |
 | --- | --- |
-| `storage` | トークンと Clone 先の保存 |
-| `tabs` | 表示中のリポジトリの取得、Issues / Issue を開く |
+| `storage` | トークンと保存先フォルダの保存 |
+| `tabs` | 表示中のリポジトリの取得、セットアップ画面を開く |
 | `contextMenus` | 右クリックメニュー |
 | `notifications` | 右クリック実行の結果通知 |
-| `nativeMessaging` | Clone locally のネイティブホスト呼び出し |
+| `nativeMessaging` | Clone のネイティブホスト呼び出し |
 | `https://api.github.com/*` | GitHub API |
 
 ## 制限
@@ -121,10 +124,17 @@ GitHub 上のリポジトリへのリンクを右クリックし、**Fork して
 - GitHub.com のみ（Enterprise 非対応）
 - classic トークン前提（fine-grained トークンでの fork 作成は権限設定が煩雑なため）
 - フォーク先に同名の別リポジトリがある場合はエラーになります
-- Issue を自動で作る場合の本文は最小限です。内容は作成後に編集してください
-- Clone locally は Windows + Git for Windows + ネイティブホスト登録が必要です
+- Clone は Windows + Git for Windows + ネイティブホスト登録が必要です
 - Clone 先は空きフォルダか存在しないパスに限ります（既存フォルダは上書きしません）
+- Private リポジトリの clone は、ローカルの Git Credential Manager など既存の認証に委ねます（ホストは対話プロンプトを無効にします）
 - ブランチを選んで clone する UI はありません（全ブランチを取得し、既定ブランチを checkout します）
+
+## セキュリティ
+
+- トークンは拡張の `chrome.storage.local` のみに保存し、`api.github.com` 以外へ送りません。
+- ページ上のボタンは service worker に処理を依頼し、ページ側にトークンを渡しません。
+- ネイティブホストは受け取った URL が `https://github.com/<owner>/<repo>` 形式であること、保存先が絶対パスであることを検証してから `git clone` を実行します。
+- ホストはシェルを介さず `git` を直接起動します。
 
 ## 開発
 
@@ -152,13 +162,12 @@ node scripts/e2e.mjs
 ```
 extension/
   manifest.json
-  background.js          # API 呼び出し、右クリックメニュー、通知
-  lib/github-api.js      # GitHub クライアントと fork→Issues 有効化の手順
+  background.js          # 1 クリック処理、右クリックメニュー、通知
+  lib/github-api.js      # GitHub クライアントと fork → Issues 有効化
   lib/native.js          # ネイティブホスト（clone）の呼び出し
   lib/repo.js            # URL / owner/repo の解析
-  lib/defaults.js        # 任意の Issue 作成時の既定タイトル・本文
-  popup/                 # ポップアップ UI
-  content/               # リポジトリページのボタン
+  popup/                 # ポップアップ UI（保存先・トークン・実行）
+  content/               # リポジトリページの Fork & Clone ボタン
 native-host/             # Go 製 Native Messaging ホスト
 installer/setup.ps1      # ホストのビルド・登録・解除
 test/                    # Node のユニットテスト

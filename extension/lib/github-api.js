@@ -1,5 +1,6 @@
-// Minimal GitHub REST client plus the fork-and-issue workflow. No Chrome APIs
-// are used here, so the workflow can be tested with Node's test runner.
+// Minimal GitHub REST client plus the fork-and-enable-Issues workflow. No
+// Chrome APIs are used here, so the workflow can be tested with Node's test
+// runner.
 
 export const API_BASE = "https://api.github.com";
 
@@ -85,17 +86,6 @@ export function createClient({ token, fetchImpl = globalThis.fetch, apiBase = AP
     async updateRepo(fullName, patch) {
       return request(`/repos/${encodeFullName(fullName)}`, { method: "PATCH", body: patch });
     },
-
-    /**
-     * @param {string} fullName
-     * @param {{ title: string, body?: string }} issue
-     */
-    async createIssue(fullName, issue) {
-      return request(`/repos/${encodeFullName(fullName)}/issues`, {
-        method: "POST",
-        body: { title: issue.title, body: issue.body || "" },
-      });
-    },
   };
 }
 
@@ -129,30 +119,27 @@ async function waitForRepo(client, fullName, { sleep, pollIntervalMs, maxPolls }
 
 /**
  * Fork `repo` into the authenticated account (or reuse an existing fork) and
- * make sure Issues are enabled on the fork. When `issue` has a title, an Issue
- * is created as well; otherwise the caller gets a URL to the fork's Issues page.
+ * make sure Issues are enabled on the fork. Returns the fork and the URL of
+ * its Issues page.
  *
  * @param {{
  *   client: ReturnType<typeof createClient>,
  *   repo: { owner: string, name: string },
- *   issue?: { title: string, body?: string } | null,
  *   onProgress?: (message: string) => void,
  *   sleep?: (ms: number) => Promise<void>,
  *   pollIntervalMs?: number,
  *   maxPolls?: number,
  * }} options
  */
-export async function forkAndPrepare({
+export async function forkAndEnableIssues({
   client,
   repo,
-  issue = null,
   onProgress = () => {},
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   pollIntervalMs = 1500,
   maxPolls = 20,
 }) {
   if (!repo || !repo.owner || !repo.name) throw new Error("リポジトリが指定されていません。");
-  const wantedTitle = String(issue?.title || "").trim();
 
   const viewer = await client.getViewer();
   onProgress("リポジトリを確認しています…");
@@ -213,45 +200,13 @@ export async function forkAndPrepare({
     enabledIssues = true;
   }
 
-  if (!wantedTitle) {
-    onProgress("Issues を開きます。");
-    return {
-      viewer,
-      upstream,
-      fork,
-      issue: null,
-      kind: "issues",
-      url: `${fork.html_url || `https://github.com/${fork.full_name}`}/issues`,
-      enabledIssues,
-    };
-  }
-
-  onProgress("Issue を作成しています…");
-  const issueTitle = wantedTitle.slice(0, 256);
-  let created;
-  try {
-    created = await client.createIssue(fork.full_name, { title: issueTitle, body: issue.body || "" });
-  } catch (error) {
-    if (error instanceof GitHubError && error.status === 410) {
-      // Issues were disabled between the check and the request.
-      await client.updateRepo(fork.full_name, { has_issues: true });
-      created = await client.createIssue(fork.full_name, {
-        title: issueTitle,
-        body: issue.body || "",
-      });
-    } else {
-      throw error;
-    }
-  }
-
   onProgress("完了しました。");
   return {
     viewer,
     upstream,
     fork,
-    issue: created,
-    kind: "issue",
-    url: created.html_url,
+    kind: "issues",
+    url: `${fork.html_url || `https://github.com/${fork.full_name}`}/issues`,
     enabledIssues,
   };
 }

@@ -5,8 +5,8 @@
 //   node scripts/e2e.mjs
 //
 // The extension is loaded through CDP (Extensions.loadUnpacked), so Chrome's
-// removal of --load-extension does not matter. GitHub's API is mocked through
-// CDP Fetch, so no token or real fork is used.
+// removal of --load-extension does not matter. GitHub's API and the native host
+// are mocked, so no token, fork, or clone is performed.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const EXTENSION_PATH =
   process.env.EXTENSION_PATH ||
   fileURLToPath(new URL("../extension", import.meta.url));
+const ROOT = "C:\\src";
 
 class CDP {
   constructor(ws) {
@@ -105,6 +106,23 @@ async function targets() {
   return (await fetch(`${BASE}/json`)).json();
 }
 
+async function findWorker(extensionId, page) {
+  const find = async () =>
+    (await targets()).find(
+      (target) =>
+        target.type === "service_worker" &&
+        target.url === `chrome-extension://${extensionId}/background.js`,
+    );
+  try {
+    return await waitFor(find, { label: "service worker", timeout: 5000 });
+  } catch {
+    await evaluate(page, `chrome.runtime.sendMessage({ type: "__wake" }).catch(() => {})`, {
+      awaitPromise: true,
+    });
+    return waitFor(find, { label: "service worker (after wake)" });
+  }
+}
+
 async function main() {
   const version = await (await fetch(`${BASE}/json/version`)).json();
   const browser = await CDP.open(version.webSocketDebuggerUrl);
@@ -123,7 +141,7 @@ async function main() {
   await page.send("Page.enable");
   await page.send("Runtime.enable");
 
-  // 1. Content script injects the floating button on a repository page.
+  // 1. Content script injects the one-click button on a repository page.
   await page.send("Page.navigate", { url: "https://github.com/octocat/Spoon-Knife" });
   await waitFor(
     async () => (await evaluate(page, "document.readyState")) === "complete",
@@ -131,138 +149,137 @@ async function main() {
   );
   const buttonText = await waitFor(
     () => evaluate(page, `document.getElementById("github-fork-issue-fab")?.textContent`),
-    { label: "Fork & Issues button" },
+    { label: "Fork & Clone button" },
   );
-  assert.equal(buttonText, "Fork & Issues");
+  assert.equal(buttonText, "Fork & Clone");
 
-  // 2. Popup renders, pre-fills the repository, and hides the optional Issue form.
-  const popupUrl = `chrome-extension://${extensionId}/popup/popup.html?repo=octocat/Spoon-Knife`;
+  // 2. Store a token but no clone folder; the popup asks for the folder.
+  const workerTarget = await findWorker(extensionId, page);
+  const worker = await CDP.open(workerTarget.webSocketDebuggerUrl);
+  await worker.send("Runtime.enable");
+  await evaluate(
+    worker,
+    `chrome.storage.local.set({ token: "fake-token" }).then(() => chrome.storage.local.remove("cloneRoot"))`,
+    { awaitPromise: true },
+  );
+
+  const popupUrl = `chrome-extension://${extensionId}/popup/popup.html?tab=1&repo=octocat/Spoon-Knife`;
   await page.send("Page.navigate", { url: popupUrl });
   await waitFor(() => evaluate(page, "document.getElementById('repo')?.value"), {
     label: "popup",
   });
   assert.equal(await evaluate(page, "document.getElementById('repo').value"), "octocat/Spoon-Knife");
-  assert.equal(await evaluate(page, "document.getElementById('create-issue').checked"), false);
-  assert.equal(await evaluate(page, "document.getElementById('issue-fields').hidden"), true);
-  assert.match(await evaluate(page, "document.getElementById('title').value"), /Spoon-Knife/);
+  assert.equal(await evaluate(page, "document.getElementById('clone-root').value"), "");
+  assert.equal(await evaluate(page, "document.body.classList.contains('tab')"), true);
+  assert.equal(await evaluate(page, "document.activeElement.id"), "clone-root");
+  assert.match(
+    await evaluate(page, "document.getElementById('root-status').textContent"),
+    /保存先/,
+  );
 
-  // 3. Wake the service worker and store a fake token.
-  let workerTarget;
-  try {
-    workerTarget = await waitFor(
-      async () =>
-        (await targets()).find(
-          (target) =>
-            target.type === "service_worker" &&
-            target.url === `chrome-extension://${extensionId}/background.js`,
-        ),
-      { label: "service worker", timeout: 5000 },
-    );
-  } catch {
-    await evaluate(page, `chrome.runtime.sendMessage({ type: "__wake" }).catch(() => {})`, {
+  // 3. Saving the folder persists it and reloads with the saved value.
+  await evaluate(
+    page,
+    `(() => {
+      const input = document.getElementById("clone-root");
+      input.value = ${JSON.stringify(ROOT)};
+      document.getElementById("save-root").click();
+    })()`,
+  );
+  assert.equal(
+    await evaluate(worker, `chrome.storage.local.get("cloneRoot").then((v) => v.cloneRoot)`, {
       awaitPromise: true,
-    });
-    workerTarget = await waitFor(
-      async () =>
-        (await targets()).find(
-          (target) =>
-            target.type === "service_worker" &&
-            target.url === `chrome-extension://${extensionId}/background.js`,
-        ),
-      { label: "service worker (after wake)" },
-    );
-  }
-  const worker = await CDP.open(workerTarget.webSocketDebuggerUrl);
-  await worker.send("Runtime.enable");
-  await evaluate(worker, `chrome.storage.local.set({ token: "fake-token" })`, {
-    awaitPromise: true,
-  });
-
-  // Reload so the popup picks up the stored token.
+    }),
+    ROOT,
+  );
   await page.send("Page.reload");
   await waitFor(() => evaluate(page, "document.getElementById('repo')?.value"), {
     label: "popup reload",
   });
+  assert.equal(await evaluate(page, "document.getElementById('clone-root').value"), ROOT);
   assert.equal(await evaluate(page, "document.getElementById('token').value"), "fake-token");
 
-  // 4. Mock the GitHub API: fork -> enable Issues, with no Issue by default.
+  // 4. Mock GitHub: fork all branches, enable Issues, no Issue creation.
   const calls = [];
-  let forkChecks = 0;
+  const bodies = [];
+  let forkExists = false;
   let hasIssues = false;
-  await page.send("Fetch.enable", {
-    patterns: [{ urlPattern: "https://api.github.com/*", requestStage: "Request" }],
-  });
-  page.on("Fetch.requestPaused", async (params) => {
-    const method = params.request.method;
-    const path = new URL(params.request.url).pathname;
-    calls.push(`${method} ${path}`);
-    let response;
-    if (method === "GET" && path === "/user") {
-      response = jsonResponse(200, { login: "me" });
-    } else if (method === "GET" && path === "/repos/octocat/Spoon-Knife") {
-      response = jsonResponse(200, {
+  function respond(method, path) {
+    if (method === "GET" && path === "/user") return jsonResponse(200, { login: "me" });
+    if (method === "GET" && path === "/repos/octocat/Spoon-Knife") {
+      return jsonResponse(200, {
         full_name: "octocat/Spoon-Knife",
         name: "Spoon-Knife",
         owner: { login: "octocat" },
         fork: false,
         has_issues: false,
       });
-    } else if (method === "GET" && path === "/repos/me/Spoon-Knife") {
-      forkChecks += 1;
-      response =
-        forkChecks <= 1
-          ? jsonResponse(404, { message: "Not Found" })
-          : jsonResponse(200, {
-              full_name: "me/Spoon-Knife",
-              name: "Spoon-Knife",
-              owner: { login: "me" },
-              fork: true,
-              has_issues: hasIssues,
-              html_url: "https://github.com/me/Spoon-Knife",
-              parent: { full_name: "octocat/Spoon-Knife" },
-            });
-    } else if (method === "POST" && path === "/repos/octocat/Spoon-Knife/forks") {
-      response = jsonResponse(202, { full_name: "me/Spoon-Knife" });
-    } else if (method === "PATCH" && path === "/repos/me/Spoon-Knife") {
+    }
+    if (method === "GET" && path === "/repos/me/Spoon-Knife") {
+      if (!forkExists) return jsonResponse(404, { message: "Not Found" });
+      return jsonResponse(200, {
+        full_name: "me/Spoon-Knife",
+        name: "Spoon-Knife",
+        owner: { login: "me" },
+        fork: true,
+        has_issues: hasIssues,
+        html_url: "https://github.com/me/Spoon-Knife",
+        parent: { full_name: "octocat/Spoon-Knife" },
+      });
+    }
+    if (method === "POST" && path === "/repos/octocat/Spoon-Knife/forks") {
+      forkExists = true;
+      return jsonResponse(202, { full_name: "me/Spoon-Knife" });
+    }
+    if (method === "PATCH" && path === "/repos/me/Spoon-Knife") {
       hasIssues = true;
-      response = jsonResponse(200, {
+      return jsonResponse(200, {
         full_name: "me/Spoon-Knife",
         has_issues: true,
         html_url: "https://github.com/me/Spoon-Knife",
       });
-    } else if (method === "POST" && path === "/repos/me/Spoon-Knife/issues") {
-      response = jsonResponse(201, {
-        number: 1,
-        html_url: "https://github.com/me/Spoon-Knife/issues/1",
-      });
-    } else {
-      response = jsonResponse(404, { message: `unmocked ${method} ${path}` });
     }
-    await page.send("Fetch.fulfillRequest", {
-      requestId: params.requestId,
-      ...response,
+    return jsonResponse(404, { message: `unmocked ${method} ${path}` });
+  }
+  async function handleFetch(cdp, params) {
+    const method = params.request.method;
+    const path = new URL(params.request.url).pathname;
+    calls.push(`${method} ${path}`);
+    bodies.push({
+      method,
+      path,
+      body: params.request.postData ? JSON.parse(params.request.postData) : null,
     });
-  });
+    await cdp.send("Fetch.fulfillRequest", {
+      requestId: params.requestId,
+      ...respond(method, path),
+    });
+  }
+  async function mockApi(cdp) {
+    await cdp.send("Fetch.enable", {
+      patterns: [{ urlPattern: "https://api.github.com/*", requestStage: "Request" }],
+    });
+    cdp.on("Fetch.requestPaused", (params) => handleFetch(cdp, params).catch(() => {}));
+  }
+  await mockApi(page);
 
+  // 5. One button: fork -> enable Issues -> clone into the saved folder.
   await evaluate(
     page,
     `(() => {
+      window.__native = [];
       window.__created = [];
-      window.close = () => { window.__closed = true; };
-      try {
-        chrome.tabs.create = async (options) => { window.__created.push(options.url); return {}; };
-      } catch (error) {
-        window.__tabOverrideError = String(error);
-      }
+      chrome.runtime.sendNativeMessage = (host, message, callback) => {
+        window.__native.push({ host, message });
+        setTimeout(() => callback({ ok: true, path: ${JSON.stringify(`${ROOT}\\Spoon-Knife`)} }), 0);
+      };
+      chrome.tabs.create = async (options) => { window.__created.push(options.url); return {}; };
     })()`,
   );
-
-  // First run: default is "fork and enable Issues" only. The popup stays
-  // open, shows a result panel, and offers "Clone locally".
   await evaluate(page, `document.getElementById("run").click()`);
   await waitFor(
     () => evaluate(page, `!document.getElementById("done").hidden`),
-    { label: "enabling issues", timeout: 20000 },
+    { label: "one-click run", timeout: 20000 },
   );
   assert.equal(
     await evaluate(page, `document.getElementById("done-title").textContent`),
@@ -272,48 +289,32 @@ async function main() {
     await evaluate(page, `document.getElementById("open-url").href`),
     "https://github.com/me/Spoon-Knife/issues",
   );
+  assert.equal(
+    await evaluate(page, `document.getElementById("clone-result").textContent`),
+    `Clone しました: ${ROOT}\\Spoon-Knife`,
+  );
+  assert.equal(await evaluate(page, `document.getElementById("native-hint").hidden`), true);
   assert.ok(calls.includes("POST /repos/octocat/Spoon-Knife/forks"), calls.join(", "));
   assert.ok(calls.includes("PATCH /repos/me/Spoon-Knife"), calls.join(", "));
   assert.ok(!calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
   assert.deepEqual(await evaluate(page, "window.__created"), []);
-
-  // "Clone locally" calls the native host with the fork URL and chosen root.
-  await evaluate(
-    page,
-    `(() => {
-      window.__native = [];
-      window.__nativeError = null;
-      try {
-        chrome.runtime.sendNativeMessage = (host, message, callback) => {
-          window.__native.push({ host, message });
-          setTimeout(() => callback({ ok: true, path: "C:\\\\src\\\\Spoon-Knife" }), 0);
-        };
-      } catch (error) {
-        window.__nativeError = String(error);
-      }
-      const input = document.getElementById("clone-root");
-      input.value = "C:\\\\src";
-      input.dispatchEvent(new Event("change"));
-    })()`,
+  const forkCall = bodies.find(
+    (call) => call.method === "POST" && call.path === "/repos/octocat/Spoon-Knife/forks",
   );
-  await evaluate(page, `document.getElementById("clone").click()`);
-  await waitFor(
-    () => evaluate(page, `document.getElementById("clone-status").textContent.includes("clone しました")`),
-    { label: "native clone", timeout: 10000 },
-  );
-  assert.equal(await evaluate(page, "window.__nativeError"), null);
-  const native = await evaluate(page, "window.__native");
-  assert.deepEqual(native[0], {
-    host: "com.tonbiattack.fork_issue",
-    message: {
-      command: "clone",
-      url: "https://github.com/me/Spoon-Knife.git",
-      root: "C:\\src",
+  assert.deepEqual(forkCall.body, { default_branch_only: false });
+  assert.deepEqual(await evaluate(page, "window.__native"), [
+    {
+      host: "com.tonbiattack.fork_issue",
+      message: {
+        command: "clone",
+        url: "https://github.com/me/Spoon-Knife.git",
+        root: ROOT,
+      },
     },
-  });
-  assert.match(await evaluate(page, `document.getElementById("clone-status").textContent`), /C:\\src\\Spoon-Knife/);
+  ]);
 
   // Refresh the documentation screenshot from the real popup markup.
+  await evaluate(page, `document.body.classList.remove("tab")`);
   await page.send("Emulation.setDeviceMetricsOverride", {
     width: 380,
     height: 900,
@@ -335,25 +336,44 @@ async function main() {
   );
   await page.send("Emulation.clearDeviceMetricsOverride");
 
-  // Second run: opting in creates the Issue and shows it in the result panel.
-  await evaluate(page, `document.getElementById("create-issue").click()`);
-  assert.equal(await evaluate(page, "document.getElementById('issue-fields').hidden"), false);
-  assert.match(await evaluate(page, "document.getElementById('title').value"), /Spoon-Knife/);
-  await evaluate(page, `document.getElementById("run").click()`);
+  // 6. The floating button performs the same one-click flow from the page.
+  await mockApi(worker);
+  await evaluate(
+    worker,
+    `(() => {
+      self.__native = [];
+      chrome.runtime.sendNativeMessage = (host, message, callback) => {
+        self.__native.push({ host, message });
+        setTimeout(() => callback({ ok: true, path: ${JSON.stringify(`${ROOT}\\Spoon-Knife`)} }), 0);
+      };
+    })()`,
+  );
+  await page.send("Page.navigate", { url: "https://github.com/octocat/Spoon-Knife" });
   await waitFor(
-    () =>
-      evaluate(
-        page,
-        `document.getElementById("done-title").textContent === "Issue を作成しました"`,
-      ),
-    { label: "issue creation", timeout: 20000 },
+    async () => (await evaluate(page, "document.readyState")) === "complete",
+    { label: "GitHub page reload", timeout: 30000 },
   );
-  assert.ok(calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
-  assert.equal(
-    await evaluate(page, `document.getElementById("open-url").href`),
-    "https://github.com/me/Spoon-Knife/issues/1",
+  await waitFor(
+    () => evaluate(page, `document.getElementById("github-fork-issue-fab")?.textContent`),
+    { label: "Fork & Clone button after reload" },
   );
-  assert.deepEqual(await evaluate(page, "window.__created"), []);
+  await evaluate(page, `document.getElementById("github-fork-issue-fab").click()`);
+  const toast = await waitFor(
+    () => evaluate(page, `document.getElementById("github-fork-issue-toast")?.textContent`),
+    { label: "one-click toast", timeout: 20000 },
+  );
+  assert.match(toast, /clone しました/);
+  const workerNative = await evaluate(worker, "self.__native");
+  assert.equal(workerNative.length, 1);
+  assert.deepEqual(workerNative[0], {
+    host: "com.tonbiattack.fork_issue",
+    message: {
+      command: "clone",
+      url: "https://github.com/me/Spoon-Knife.git",
+      root: ROOT,
+    },
+  });
+  assert.ok(!calls.includes("POST /repos/me/Spoon-Knife/issues"), calls.join(", "));
 
   console.log("E2E OK");
   console.log(calls.join("\n"));
@@ -364,5 +384,5 @@ async function main() {
 
 main().catch((error) => {
   console.error(error);
-  process.exitCode = 1;
+  process.exit(1);
 });

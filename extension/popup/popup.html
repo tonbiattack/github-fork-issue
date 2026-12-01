@@ -13,6 +13,23 @@
     </header>
 
     <main>
+      <section>
+        <label for="clone-root">保存先フォルダ</label>
+        <div class="row">
+          <input
+            id="clone-root"
+            placeholder="C:\apps"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="save-root" class="secondary" type="button">保存</button>
+        </div>
+        <p id="root-status" class="status" role="status"></p>
+        <p class="hint">
+          <code>&lt;保存先&gt;\&lt;repo&gt;</code> に clone します。フォークは main だけでなく、すべてのブランチをコピーします。
+        </p>
+      </section>
+
       <form id="form">
         <section>
           <label for="repo">リポジトリ</label>
@@ -20,23 +37,7 @@
           <p class="hint">現在のタブのリポジトリを自動で入力します。</p>
         </section>
 
-        <section>
-          <label class="check" for="create-issue">
-            <input id="create-issue" type="checkbox" />
-            フォーク後に Issue も作成する
-          </label>
-          <p class="hint">未チェックの場合は Issues を有効化し、結果を表示します。</p>
-        </section>
-
-        <section id="issue-fields" hidden>
-          <label for="title">Issue タイトル</label>
-          <input id="title" name="title" autocomplete="off" />
-          <label for="body">本文</label>
-          <textarea id="body" name="body" rows="7"></textarea>
-        </section>
-
-        <button id="run" class="primary" type="submit">フォークして Issues を有効化</button>
-        <p class="hint">フォークは main だけでなく、すべてのブランチをコピーします。</p>
+        <button id="run" class="primary" type="submit">フォークして Issues を有効化して Clone</button>
       </form>
 
       <p id="status" class="status" role="status"></p>
@@ -44,22 +45,12 @@
       <section id="done" class="done" hidden>
         <div class="done-head">
           <strong id="done-title"></strong>
-          <a id="open-url" href="#" target="_blank" rel="noreferrer">開く</a>
+          <a id="open-url" href="#" target="_blank" rel="noreferrer">Issues を開く</a>
         </div>
-        <label for="clone-root">Clone 先の親フォルダ</label>
-        <input
-          id="clone-root"
-          placeholder="C:\src"
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <div class="row">
-          <button id="clone" class="secondary" type="button">Clone locally</button>
-          <span id="clone-status" class="status" role="status"></span>
-        </div>
-        <p class="hint">
-          <code>&lt;親フォルダ&gt;\&lt;repo&gt;</code> に git clone します。全ブランチを取得します。
-          <a href="https://github.com/tonbiattack/github-fork-issue#clone-locally" target="_blank" rel="noreferrer"
+        <p id="clone-result" class="status ok"></p>
+        <p id="native-hint" class="hint">
+          Native Messaging ホストが必要です。
+          <a href="https://github.com/tonbiattack/github-fork-issue#readme" target="_blank" rel="noreferrer"
             >セットアップ</a
           >
         </p>
@@ -85,7 +76,9 @@
       </details>
     </main>
 
-    <footer>トークンは chrome.storage.local にのみ保存され、api.github.com 以外へは送信しません。</footer>
+    <footer>
+      トークンは chrome.storage.local にのみ保存され、api.github.com 以外へは送信しません。保存先フォルダはローカルのネイティブホストにのみ渡します。
+    </footer>
 
     <script type="module" src="popup.js"></script>
   </body>

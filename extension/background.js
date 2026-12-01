@@ -1,4 +1,5 @@
-import { createClient, describeError, forkAndPrepare } from "./lib/github-api.js";
+import { createClient, describeError, forkAndEnableIssues } from "./lib/github-api.js";
+import { cloneRepo } from "./lib/native.js";
 import { parseRepoFromUrl, parseRepoInput } from "./lib/repo.js";
 
 const MENU_ID = "github-fork-issue";
@@ -15,7 +16,7 @@ function createMenu() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: "Fork して Issues を有効化",
+      title: "Fork して Issues を有効化して Clone",
       contexts: ["link"],
       targetUrlPatterns: ["https://github.com/*"],
     });
@@ -30,29 +31,20 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
     return;
   }
   try {
-    const token = await getToken();
-    if (!token) {
-      await openPopup(repo);
-      return;
-    }
-    const result = await run(repo, token);
-    chrome.tabs.create({ url: result.url });
-    notify(
-      result.kind === "issue" ? "Issue を作成しました" : "Issues を有効化しました",
-      result.url,
-    );
+    const result = await handleClone(repo);
+    notify("Clone しました", `${repo.fullName}\n${result.path}`);
   } catch (error) {
-    notify("Fork & Issue に失敗しました", describeError(error));
+    notify("Fork & Clone に失敗しました", describeError(error));
   }
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "openSetup") {
-    openPopup(message.repo || null);
+    openPopup(message.repo || null, "root");
     sendResponse({ ok: true });
     return false;
   }
-  if (message?.type !== "forkRepo") return false;
+  if (message?.type !== "forkClone") return false;
 
   handleMessage(message, sender)
     .then((result) => sendResponse({ ok: true, ...result }))
@@ -67,63 +59,76 @@ async function handleMessage(message, sender) {
     parseRepoFromUrl(sender.tab?.url);
 
   if (!repo) throw new Error("GitHub のリポジトリページで実行してください。");
-
-  const token = await getToken();
-  if (!token) {
-    await openPopup(repo);
-    throw new Error("トークンが未設定です。開いた設定画面でトークンを保存してください。");
-  }
-
-  return run(repo, token, message, sender);
+  return handleClone(repo, sender);
 }
 
-async function run(repo, token, message = {}, sender = {}) {
+/**
+ * One action: fork, enable Issues, then clone the fork into the saved folder.
+ * @param {{ fullName: string }} repo
+ * @param {chrome.runtime.MessageSender} [sender]
+ */
+async function handleClone(repo, sender = {}) {
+  const { token, cloneRoot } = await chrome.storage.local.get(["token", "cloneRoot"]);
+  const root = String(cloneRoot || "").trim();
+
+  if (!String(token || "").trim()) {
+    await openPopup(repo, "token");
+    throw new Error("トークンが未設定です。開いた設定画面でトークンを保存してください。");
+  }
+  if (!root) {
+    await openPopup(repo, "root");
+    throw new Error("保存先フォルダが未設定です。開いた設定画面で保存してください。");
+  }
+
+  const prepared = await run(repo, token, sender);
+  progress(sender, "clone しています…");
+  const path = await cloneRepo({
+    url: `${prepared.fork.html_url}.git`,
+    root,
+  });
+
+  return {
+    path,
+    url: prepared.url,
+    fork: prepared.fork,
+    enabledIssues: prepared.enabledIssues,
+  };
+}
+
+async function run(repo, token, sender) {
   const key = repo.fullName.toLowerCase();
   if (inFlight.has(key)) throw new Error("このリポジトリの処理は実行中です。");
   inFlight.add(key);
 
-  const progress = (text) => {
-    if (sender.tab?.id) {
-      chrome.tabs
-        .sendMessage(sender.tab.id, { type: "forkIssueProgress", message: text })
-        .catch(() => {});
-    }
-  };
-
   try {
-    const client = createClient({ token });
-    const issue = String(message.title || "").trim()
-      ? { title: message.title, body: message.body || "" }
-      : null;
-    const result = await forkAndPrepare({
-      client,
+    const result = await forkAndEnableIssues({
+      client: createClient({ token }),
       repo,
-      issue,
-      onProgress: progress,
+      onProgress: (text) => progress(sender, text),
     });
     return {
       url: result.url,
-      kind: result.kind,
       enabledIssues: result.enabledIssues,
       fork: { full_name: result.fork.full_name, html_url: result.fork.html_url },
-      issue: result.issue
-        ? { number: result.issue.number, html_url: result.issue.html_url }
-        : null,
     };
   } finally {
     inFlight.delete(key);
   }
 }
 
-async function getToken() {
-  const { token } = await chrome.storage.local.get("token");
-  return String(token || "").trim();
+function progress(sender, text) {
+  if (!sender.tab?.id) return;
+  chrome.tabs
+    .sendMessage(sender.tab.id, { type: "forkCloneProgress", message: text })
+    .catch(() => {});
 }
 
-async function openPopup(repo) {
+async function openPopup(repo, setup) {
   const base = chrome.runtime.getURL("popup/popup.html");
-  const url = repo ? `${base}?repo=${encodeURIComponent(repo.fullName)}` : base;
-  await chrome.tabs.create({ url });
+  const params = new URLSearchParams({ tab: "1" });
+  if (repo) params.set("repo", repo.fullName);
+  if (setup) params.set("setup", setup);
+  await chrome.tabs.create({ url: `${base}?${params}` });
 }
 
 function notify(title, message) {

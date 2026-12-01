@@ -1,5 +1,7 @@
-// Adds a floating "Fork & Issue" button on GitHub repository pages. The
-// service worker performs the API calls so the page never sees the token.
+// Adds one floating button on GitHub repository pages. A single click forks the
+// repository, enables Issues on the fork, and clones it into the saved folder.
+// The service worker performs the API and native-host calls so the page never
+// sees the token.
 (() => {
   const BUTTON_ID = "github-fork-issue-fab";
   const TOAST_ID = "github-fork-issue-toast";
@@ -59,8 +61,8 @@
     const button = document.createElement("button");
     button.id = BUTTON_ID;
     button.type = "button";
-    button.textContent = "Fork & Issues";
-    button.title = `${repo.fullName} をフォークして Issues を有効化`;
+    button.textContent = "Fork & Clone";
+    button.title = `${repo.fullName} をフォークし、Issues を有効化して保存先へ clone`;
     button.dataset.repo = repo.fullName;
     button.addEventListener("click", () => run(repo, button));
     document.body.appendChild(button);
@@ -73,24 +75,26 @@
     button.textContent = "処理中…";
     try {
       const response = await chrome.runtime.sendMessage({
-        type: "forkRepo",
+        type: "forkClone",
         repo: { fullName: repo.fullName },
       });
       if (response?.ok) {
-        button.textContent = "Issues を有効化しました";
-        setTimeout(() => {
-          button.textContent = "Fork & Issues";
-        }, 2500);
+        toast(`clone しました: ${response.path}`);
+        button.textContent = "完了";
       } else {
         toast(response?.error || "失敗しました", true);
-        button.textContent = "Fork & Issues";
+        button.textContent = "Fork & Clone";
       }
     } catch (error) {
       toast(error?.message || String(error), true);
-      button.textContent = "Fork & Issues";
+      button.textContent = "Fork & Clone";
     } finally {
       busy = false;
       button.disabled = false;
+      setTimeout(() => {
+        const current = document.getElementById(BUTTON_ID);
+        if (current) current.textContent = "Fork & Clone";
+      }, 3000);
     }
   }
 
@@ -101,11 +105,11 @@
     el.textContent = text;
     if (isError) el.classList.add("error");
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 6000);
+    setTimeout(() => el.remove(), 8000);
   }
 
   chrome.runtime.onMessage.addListener((message) => {
-    if (message?.type !== "forkIssueProgress") return;
+    if (message?.type !== "forkCloneProgress") return;
     const button = document.getElementById(BUTTON_ID);
     if (button) button.textContent = String(message.message || "").slice(0, 28);
   });
