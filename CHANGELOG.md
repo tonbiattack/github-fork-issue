@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-02
+
+### Changed
+
+- 右下の「Fork & Clone」ボタンを画面下端から 96px 上へ移動し、押しやすいサイズに調整
+- トーストの表示位置もボタンに合わせて調整
+
 ## [0.4.1] - 2026-12-02
 
 ### Added

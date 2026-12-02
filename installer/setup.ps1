@@ -84,7 +84,7 @@ $source = Join-Path $RepoRoot 'native-host\cmd\host'
 if ((Get-Command go -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $source)) {
   Push-Location (Join-Path $RepoRoot 'native-host')
   try {
-    go build -trimpath -ldflags '-s -w -X main.version=0.4.1' -o $built ./cmd/host
+    go build -trimpath -ldflags '-s -w -X main.version=0.4.2' -o $built ./cmd/host
     if ($LASTEXITCODE -ne 0) { throw 'go build に失敗しました' }
   } finally {
     Pop-Location

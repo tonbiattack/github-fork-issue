@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GitHub Fork & Issue",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "GitHub のリポジトリを全ブランチごとフォークし、Issues を有効化し、保存したフォルダへ 1 クリックで clone する Chrome 拡張です。",
   "permissions": [
     "storage",

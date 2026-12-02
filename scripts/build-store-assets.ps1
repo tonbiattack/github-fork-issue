@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Renders the Chrome Web Store images from the HTML sources.
@@ -40,17 +40,33 @@ foreach ($page in $pages) {
   $out = Join-Path $outDir $page.Out
   $uri = ([System.Uri]$src).AbsoluteUri
   Write-Host "==> $($page.Out) ($($page.Width)x$($page.Height))" -ForegroundColor Cyan
-  & $Chrome `
-    --headless=new `
-    --disable-gpu `
-    --hide-scrollbars `
-    --force-device-scale-factor=1 `
-    "--window-size=$($page.Width),$($page.Height)" `
-    "--screenshot=$out" `
-    --virtual-time-budget=1500 `
-    $uri 2>$null | Out-Null
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $out)) {
-    throw "スクリーンショットの生成に失敗しました: $($page.Out)"
+  $profile = Join-Path ([IO.Path]::GetTempPath()) ("fork-issue-shot-" + [guid]::NewGuid().ToString("N"))
+  try {
+    # A private profile avoids attaching to a running Chrome, which would skip
+    # the screenshot. Chrome writes registry warnings to stderr, so keep those
+    # from becoming terminating errors.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    & $Chrome `
+      --headless=new `
+      --disable-gpu `
+      --hide-scrollbars `
+      --no-first-run `
+      "--user-data-dir=$profile" `
+      --force-device-scale-factor=1 `
+      "--window-size=$($page.Width),$($page.Height)" `
+      "--screenshot=$out" `
+      --virtual-time-budget=1500 `
+      $uri 2>$null | Out-Null
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previous
+    if ($code -ne 0 -or -not (Test-Path -LiteralPath $out)) {
+      throw "スクリーンショットの生成に失敗しました: $($page.Out)"
+    }
+  } finally {
+    if (Test-Path -LiteralPath $profile) {
+      Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction SilentlyContinue
+    }
   }
 }
 

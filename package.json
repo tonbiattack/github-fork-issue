@@ -1,6 +1,6 @@
 {
   "name": "github-fork-issue",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "GitHub のリポジトリを全ブランチごとフォークし、Issues を有効化し、保存したフォルダへ clone する Chrome 拡張",
   "type": "module",

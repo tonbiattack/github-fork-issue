@@ -259,6 +259,16 @@ async function main() {
   );
   assert.equal(label, "Fork & Clone");
 
+  const fabBox = await evaluate(
+    page,
+    `(() => {
+      const r = document.getElementById("github-fork-issue-fab").getBoundingClientRect();
+      return { right: innerWidth - r.right, bottom: innerHeight - r.bottom, height: r.height };
+    })()`,
+  );
+  assert.ok(fabBox.bottom >= 80, `FAB should sit above the bottom edge (bottom inset ${fabBox.bottom})`);
+  assert.ok(fabBox.height >= 40, `FAB should be easy to hit (height ${fabBox.height})`);
+
   // 2. A real mouse gesture starts a detached job; the page polls its status.
   await clickCenter(page, "#github-fork-issue-fab");
   let toast;
