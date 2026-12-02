@@ -5,8 +5,9 @@
 
 .DESCRIPTION
   The ZIP root must contain manifest.json (not an "extension/" folder).
-  The private key in store/extension-key.pem is never included; only the
-  public "key" already embedded in manifest.json.
+  The source manifest keeps "key" to pin the unpacked development ID, but
+  Chrome Web Store rejects that field. The staged copy has "key" removed
+  before zipping, and the resulting archive is verified.
 #>
 [CmdletBinding()]
 param(
@@ -35,6 +36,7 @@ $extensionDir = Join-Path $root "extension"
 $manifestPath = Join-Path $extensionDir "manifest.json"
 $keyPath = Join-Path $root "store\extension-key.pem"
 $idPath = Join-Path $root "store\extension-id.txt"
+$storeIdPath = Join-Path $root "store\store-extension-id.txt"
 
 if (-not (Test-Path -LiteralPath $manifestPath)) {
   throw "manifest.json not found: $manifestPath"
@@ -49,9 +51,13 @@ if (-not $manifest.key) {
   throw "manifest.json has no 'key'; the extension ID would change on every load"
 }
 
-$expectedId = ([IO.File]::ReadAllText($idPath, [Text.Encoding]::UTF8)).Trim()
-if ($expectedId) {
-  Write-Host "Store extension ID: $($expectedId.Trim())"
+$developmentId = ([IO.File]::ReadAllText($idPath, [Text.Encoding]::UTF8)).Trim()
+if ($developmentId) {
+  Write-Host "Development extension ID: $developmentId"
+}
+if (Test-Path -LiteralPath $storeIdPath) {
+  $storeId = ([IO.File]::ReadAllText($storeIdPath, [Text.Encoding]::UTF8)).Trim()
+  if ($storeId) { Write-Host "Chrome Web Store extension ID: $storeId" }
 }
 if (-not (Test-Path -LiteralPath $keyPath)) {
   Write-Warning "store/extension-key.pem is missing. Back it up, or the store ID cannot be reproduced on another machine."
@@ -85,6 +91,18 @@ try {
   Get-ChildItem -LiteralPath $stage -Recurse -Force -File |
     Where-Object { $_.Extension -in ".pem", ".map" } |
     Remove-Item -Force
+
+  # Chrome Web Store rejects "key" in the uploaded manifest. The source
+  # manifest keeps it for the unpacked development ID, so remove it only here.
+  $stagedManifestPath = Join-Path $stage "manifest.json"
+  $stagedManifest = [IO.File]::ReadAllText($stagedManifestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+  $stagedManifest.PSObject.Properties.Remove("key")
+  if ($stagedManifest.PSObject.Properties.Name -contains "key") {
+    throw "failed to remove 'key' from the staged manifest"
+  }
+  $stagedJson = $stagedManifest | ConvertTo-Json -Depth 20
+  [IO.File]::WriteAllText($stagedManifestPath, $stagedJson + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
   if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 
   # Compress-Archive writes backslashes on Windows; the ZIP spec (and Chrome)
@@ -97,6 +115,36 @@ try {
       $relative = $_.FullName.Substring($stage.Length + 1).Replace("\", "/")
       [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
         $zip, $_.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+  } finally {
+    $zip.Dispose()
+  }
+
+  # Verify the artifact Chrome Web Store will receive.
+  $expectedEntryCount = 15
+  $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+  try {
+    $entries = @($zip.Entries)
+    if ($entries.Count -ne $expectedEntryCount) {
+      throw "store ZIP has $($entries.Count) entries; expected $expectedEntryCount"
+    }
+    $manifestEntry = $entries | Where-Object { $_.FullName -eq "manifest.json" }
+    if (-not $manifestEntry) { throw "store ZIP has no manifest.json at its root" }
+    $reader = New-Object System.IO.StreamReader($manifestEntry.Open(), [Text.Encoding]::UTF8)
+    try {
+      $packagedJson = $reader.ReadToEnd()
+    } finally {
+      $reader.Dispose()
+    }
+    if ($packagedJson -match '"key"\s*:') {
+      throw "store ZIP manifest still contains 'key'"
+    }
+    $packagedManifest = $packagedJson | ConvertFrom-Json
+    if ($packagedManifest.PSObject.Properties.Name -contains "key") {
+      throw "store ZIP manifest still contains 'key'"
+    }
+    if ($packagedManifest.version -ne $manifest.version) {
+      throw "store ZIP manifest version is $($packagedManifest.version), expected $($manifest.version)"
     }
   } finally {
     $zip.Dispose()

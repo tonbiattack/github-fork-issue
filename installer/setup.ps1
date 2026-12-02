@@ -10,9 +10,9 @@
   (HKCU, no administrator rights needed).
 
 .PARAMETER ExtensionId
-  Chrome extension ID allowed to call the host. Defaults to the ID of the
-  unpacked extension in this repository. If you load the extension from a
-  different folder, copy its ID from chrome://extensions and pass it here.
+  Chrome extension ID(s) allowed to call the host. Defaults to both the
+  unpacked development ID and the Chrome Web Store ID. Pass one or more IDs
+  to override the default (for example, a custom unpacked build).
 
 .PARAMETER Uninstall
   Remove the registration and installed files.
@@ -25,7 +25,10 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$ExtensionId = 'neflkgjegfcbdcjpaoomhlcganegkefm',
+  [string[]]$ExtensionId = @(
+    'neflkgjegfcbdcjpaoomhlcganegkefm',
+    'ehpghgcbhmjfjhgdebndajepkahmfagj'
+  ),
   [switch]$Uninstall
 )
 
@@ -62,9 +65,16 @@ if ($Uninstall) {
   return
 }
 
-if ($ExtensionId -notmatch '^[a-p]{32}$') {
-  throw "拡張 ID が不正です: $ExtensionId（chrome://extensions で確認してください）"
+$ExtensionId = @($ExtensionId | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+if ($ExtensionId.Count -eq 0) {
+  throw '拡張 ID が指定されていません（chrome://extensions で確認してください）'
 }
+foreach ($id in $ExtensionId) {
+  if ($id -notmatch '^[a-p]{32}$') {
+    throw "拡張 ID が不正です: $id（chrome://extensions で確認してください）"
+  }
+}
+$ExtensionId = @($ExtensionId | Select-Object -Unique)
 
 Write-Step 'ネイティブホストを準備しています'
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
@@ -91,7 +101,7 @@ $manifest = [ordered]@{
   description = 'GitHub Fork & Issue native host'
   path = $ExePath
   type = 'stdio'
-  allowed_origins = @("chrome-extension://$ExtensionId/")
+  allowed_origins = @($ExtensionId | ForEach-Object { "chrome-extension://$_/" })
 }
 $json = $manifest | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText($ManifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
@@ -113,6 +123,6 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 
 Write-Host ''
 Write-Host 'セットアップ完了。' -ForegroundColor Green
-Write-Host "- 拡張 ID: $ExtensionId"
+Write-Host "- 許可した拡張 ID: $($ExtensionId -join ', ')"
 Write-Host '- chrome://extensions で拡張を再読み込みしてください。'
 Write-Host '- アンインストール: .\installer\setup.ps1 -Uninstall'

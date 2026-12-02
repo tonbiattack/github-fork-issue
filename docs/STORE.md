@@ -17,7 +17,7 @@ Chrome Web Store への申請に必要なものは、このリポジトリ内で
 | データ利用回答 | `docs/store/privacy-practices.md` | 判断の根拠 |
 | 審査担当向け | `docs/store/reviewer-notes.md` | 英語。申請フォームの「審査用の手順」に貼る |
 
-ZIP のルートに `manifest.json` があること（`extension/` フォルダごと入れない）。`store/extension-key.pem` は ZIP にもリポジトリにも含めない（`.gitignore` 済み）。拡張 ID は `manifest.json` の `key` で固定: `neflkgjegfcbdcjpaoomhlcganegkefm`。
+ZIP のルートに `manifest.json` があること（`extension/` フォルダごと入れない）。`store/extension-key.pem` は ZIP にもリポジトリにも含めない（`.gitignore` 済み）。ストア用 ZIP では `manifest.json` から `key` を除去する（ストアは `key` を受け付けない）。ソースの `manifest.json` は unpacked 開発版の ID `neflkgjegfcbdcjpaoomhlcganegkefm` を固定するために `key` を残す。ストア版 ID は `ehpghgcbhmjfjhgdebndajepkahmfagj`（`store/store-extension-id.txt`）。
 
 ## 申請前の確認
 
@@ -28,13 +28,14 @@ ZIP のルートに `manifest.json` があること（`extension/` フォルダ�
 - [ ] `npm test` が通る
 - [ ] `cd native-host; go test ./...; go vet ./...` が通る
 - [ ] E2E（`node scripts/e2e.mjs`）が通る
-- [ ] `npm run build:store` で ZIP を生成し、中身を監査した（`.pem`、`store/`、`test/`、`node_modules`、exe が無い）
+- [ ] `npm run build:store` で ZIP を生成し、中身を監査した（15 ファイル、`manifest.json` に `key` が無い、`.pem`、`store/`、`test/`、`node_modules`、exe が無い）
 - [ ] プライバシーポリシー URL が HTTP 200 で開く
 - [ ] `docs/store/*.png` が 1280x800 / 440x280 / 1400x560 である
 - [ ] ストア掲載文の短い説明が 132 文字以内
 - [ ] 権限の justification が実装と一致している
 - [ ] リモートコードが無いことを確認した
-- [ ] `store/extension-key.pem` をバックアップした（失うと ID を維持できない）
+- [ ] `store/extension-key.pem` をバックアップした（失うと開発版 ID を維持できない）
+- [ ] Native Host の `allowed_origins` に開発版とストア版の両 ID が入っている
 - [ ] GitHub Releases にホスト ZIP と `SHA256SUMS.txt` を添付した
 
 ## 申請手順

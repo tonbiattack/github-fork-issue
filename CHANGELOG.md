@@ -17,6 +17,12 @@ All notable changes to this project are documented here. The format is based on 
 - README を OSS プロジェクト向けに再構成し、英語版 README を追加
 - プライバシーポリシーを日英併記に更新
 - トークン設定の fine-grained に関する文言を「未検証・classic 推奨」に統一
+- ストア用 ZIP では `manifest.json` から `key` を除去（ストアは `key` を受け付けない）
+- Native Host の `allowed_origins` を開発版 ID とストア版 ID の両方に対応
+
+### Fixed
+
+- ストア版 ID `ehpghgcbhmjfjhgdebndajepkahmfagj` から Native Host を呼べない問題
 
 ## [0.4.0] - 2026-12-01
 

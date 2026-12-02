@@ -44,7 +44,7 @@ Native Messaging is not bundled by the Chrome Web Store package; clone requires 
 4. For clone, run `installer\setup.ps1` from the extracted release. No administrator rights are required.
 5. Open the extension popup, save a classic GitHub token, and save a clone folder such as `C:\src`.
 
-The extension ID is fixed to `neflkgjegfcbdcjpaoomhlcganegkefm` by the `key` in `manifest.json`. Pass a different ID to `setup.ps1 -ExtensionId <id>` if you load the extension from another folder.
+The unpacked development build keeps the ID `neflkgjegfcbdcjpaoomhlcganegkefm` via `key` in `manifest.json` (`store/extension-id.txt`). The Chrome Web Store build has the store-assigned ID `ehpghgcbhmjfjhgdebndajepkahmfagj` (`store/store-extension-id.txt`). `setup.ps1` allows both by default; pass `-ExtensionId <id>` to allow only a different ID.
 
 ## Usage
 

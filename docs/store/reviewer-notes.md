@@ -23,18 +23,19 @@ The extension is Windows-only **for clone**. Fork and Issues use the GitHub API 
 
 ## Setup
 
-1. Download and extract `github-fork-issue-<version>.zip`.
-2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the extracted folder. The extension ID should be `neflkgjegfcbdcjpaoomhlcganegkefm`.
-3. Download and extract `fork-issue-host-<version>-windows-amd64.zip`.
-4. In the extracted release folder, run:
+1. Install the extension from the Chrome Web Store review build. The store version ID is `ehpghgcbhmjfjhgdebndajepkahmfagj`.
+   - If you instead load the store ZIP as an unpacked extension, Chrome derives a different ID from the folder path because the store manifest has no `key`. Pass that ID to `setup.ps1` in step 3.
+2. Download and extract `fork-issue-host-<version>-windows-amd64.zip`.
+3. In the extracted release folder, run:
 
    ```powershell
    .\installer\setup.ps1
    ```
 
+   The script allows both the development ID `neflkgjegfcbdcjpaoomhlcganegkefm` and the store ID `ehpghgcbhmjfjhgdebndajepkahmfagj` by default. For an unpacked store ZIP with a path-derived ID, run `.\installer\setup.ps1 -ExtensionId <ID from chrome://extensions>`.
    No administrator rights are required. The script writes to `%LOCALAPPDATA%\GitHubForkIssue` and registers `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.tonbiattack.fork_issue`.
-5. Open the extension popup, expand **トークン設定**, paste the classic PAT, and press **保存**. The popup verifies the token with `GET /user` and shows the login.
-6. In **保存先フォルダ**, enter a writable parent folder such as `C:\Temp\fork-issue-review` and press **保存**.
+4. Open the extension popup, expand **トークン設定**, paste the classic PAT, and press **保存**. The popup verifies the token with `GET /user` and shows the login.
+5. In **保存先フォルダ**, enter a writable parent folder such as `C:\Temp\fork-issue-review` and press **保存**.
 
 ## Test the main flow
 

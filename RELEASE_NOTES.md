@@ -22,6 +22,12 @@ Chrome Web Store 申請に向けた準備リリースです。拡張の機能・
 - clone は Windows のみ対応です。
 - Chrome Web Store 版でも、ネイティブホストは別途 `installer/setup.ps1` で登録する必要があります。
 
+### 配布物の更新（2026-12-02）
+
+- ストア用 ZIP は `manifest.json` から `key` を除去するようにしました（Chrome Web Store は `key` を受け付けません）。
+- `installer/setup.ps1` は既定で開発版 ID `neflkgjegfcbdcjpaoomhlcganegkefm` とストア版 ID `ehpghgcbhmjfjhgdebndajepkahmfagj` の両方を許可します。
+- ホスト ZIP と `SHA256SUMS.txt` を再生成して差し替えました。
+
 ## 0.4.0 (2026-12-01)
 
 セキュリティと信頼性の強化リリースです。既存の 0.3.0 から更新する場合は、拡張の再読み込みとネイティブホストの再インストールが必要です。

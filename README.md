@@ -78,7 +78,7 @@ git clone https://github.com/tonbiattack/github-fork-issue.git
 
 `chrome://extensions` → **デベロッパーモード** → **パッケージ化されていない拡張機能を読み込む** → `github-fork-issue\extension` を選択。
 
-`manifest.json` の `key` により、拡張 ID は常に `neflkgjegfcbdcjpaoomhlcganegkefm` になります（`store/extension-id.txt`）。この ID をネイティブホストの登録に使います。
+開発版（unpacked）は `manifest.json` の `key` により、拡張 ID が `neflkgjegfcbdcjpaoomhlcganegkefm` に固定されます（`store/extension-id.txt`）。Chrome Web Store 版はストアが割り当てた `ehpghgcbhmjfjhgdebndajepkahmfagj`（`store/store-extension-id.txt`）になります。`setup.ps1` は既定で両方の ID をネイティブホストに許可します。
 
 ### 2. ネイティブホストを登録する（clone を使う場合）
 
@@ -90,8 +90,8 @@ git clone https://github.com/tonbiattack/github-fork-issue.git
 
 `setup.ps1` はホストをビルド（Go がある場合）または同梱の `bin\fork-issue-host.exe` を使い、`%LOCALAPPDATA%\GitHubForkIssue` に配置して、現在のユーザーのレジストリ（HKCU）に登録します。**管理者権限は不要**です。
 
-- 既定の拡張 ID: `neflkgjegfcbdcjpaoomhlcganegkefm`
-- 別の ID で読み込んでいる場合: `.\installer\setup.ps1 -ExtensionId <32文字のID>`
+- 既定で許可する ID: 開発版 `neflkgjegfcbdcjpaoomhlcganegkefm` とストア版 `ehpghgcbhmjfjhgdebndajepkahmfagj`
+- 別の ID だけを許可する場合: `.\installer\setup.ps1 -ExtensionId <32文字のID>`
 - アンインストール: `.\installer\setup.ps1 -Uninstall`
 
 ### 3. GitHub トークンを設定する
@@ -254,7 +254,7 @@ npm run build:release  # dist/fork-issue-host-<version>-windows-amd64.zip + SHA2
 npm run build:assets   # docs/store/*.png（headless Chrome で再生成）
 ```
 
-ZIP のルートに `manifest.json` が来るようにし、`extension/` フォルダごとは入れません。`store/extension-key.pem` は ZIP にもリポジトリにも含めません。
+ZIP のルートに `manifest.json` が来るようにし、`extension/` フォルダごとは入れません。ストア用 ZIP では `manifest.json` から `key` を除去します（ソース側は開発版 ID の固定用に残します）。`store/extension-key.pem` は ZIP にもリポジトリにも含めません。
 
 ### リリース
 
